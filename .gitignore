@@ -38,3 +38,6 @@ next-env.d.ts
 # astro
 /dist/
 .astro/
+
+# capas geradas no build (scripts/covers.mjs)
+/src/assets/covers/

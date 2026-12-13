@@ -2,15 +2,24 @@
 import { lightField } from '../lib/ascii';
 import { categories, formatDate, useTranslations, type Lang } from '../i18n/ui';
 import { postSlug, postUrl, type Post } from '../lib/posts';
+import { postCover } from '../lib/covers';
+import { Picture } from 'astro:assets';
 interface Props { post: Post; lang: Lang; headingLevel?: 'h2' | 'h3' }
 const { post, lang, headingLevel: H = 'h3' } = Astro.props;
 const t = useTranslations(lang);
 const cat = categories[post.data.category];
 const seed = [...post.id].reduce((a, c) => a + c.charCodeAt(0), 0);
+const image = postCover(post);
 const cover = lightField(60, 20, [{ cx: 0.55, cy: 0.5, rx: 0.5, ry: 0.55, power: 0.85 }], seed);
 ---
 <article class="card">
-  <div class="card__cover" aria-hidden="true"><pre class="ascii-flow">{cover}</pre></div>
+  <div class="card__cover" aria-hidden="true">
+    {image ? (
+      <Picture src={image} alt="" formats={['avif', 'webp']} widths={[344, 520, 688, 1032]} sizes="(max-width: 767px) calc(100vw - 80px), 384px" class="card__img" loading="lazy" />
+    ) : (
+      <pre class="ascii-flow">{cover}</pre>
+    )}
+  </div>
   <div class="card__meta">
     <span class="card__chip">{cat.chip[lang]}</span>
     <span class="meta card__date"><time datetime={post.data.date.toISOString()}>{formatDate(post.data.date, lang, 'long')}</time> · {post.data.readingTime} {t('post.readShort')}</span>
@@ -31,6 +40,8 @@ const cover = lightField(60, 20, [{ cx: 0.55, cy: 0.5, rx: 0.5, ry: 0.55, power:
   }
   .card:hover, .card:focus-within { border-color: var(--border-strong); background: var(--bg-elevated); }
   .card__cover { height: 196px; overflow: hidden; border-radius: var(--radius-md); background: var(--bg-ascii); }
+  .card__cover :global(img) { display: block; width: 100%; height: 100%; object-fit: cover; transition: filter 400ms ease; }
+  .card:hover .card__cover :global(img), .card:focus-within .card__cover :global(img) { filter: brightness(1.25) saturate(1.2); }
   .card__cover pre {
     opacity: 0.85;
     margin: 0; font-family: var(--font-mono); font-size: 9px; line-height: 10px; letter-spacing: 0.04em; white-space: pre;
