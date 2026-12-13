@@ -16,8 +16,16 @@ const { lang, post } = Astro.props;
 const posts = await getPosts(lang);
 const t = useTranslations(lang);
 ---
-<Base lang={lang} title={post?.data.title} description={post?.data.description} ogType={post ? 'article' : 'website'}>
-  <div class="page" data-page>
+<Base
+  lang={lang}
+  title={post?.data.title}
+  description={post?.data.description}
+  ogType={post ? 'article' : 'website'}
+  skipTarget={post ? '#reader-title' : '#conteudo'}
+  locked={!!post}
+>
+  <!-- Link direto para um post: o fundo já nasce inert (teclado/leitor de tela vão direto ao artigo, mesmo sem JS). -->
+  <div class="page" data-page inert={post ? true : undefined}>
     <Header lang={lang} />
     <main id="conteudo">
       <Hero lang={lang} posts={posts.slice(0, 3)} />
