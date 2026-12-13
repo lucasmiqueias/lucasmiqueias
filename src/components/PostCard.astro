@@ -1,0 +1,52 @@
+---
+import { lightField } from '../lib/ascii';
+import { categories, formatDate, useTranslations, type Lang } from '../i18n/ui';
+import { postSlug, postUrl, type Post } from '../lib/posts';
+interface Props { post: Post; lang: Lang; headingLevel?: 'h2' | 'h3' }
+const { post, lang, headingLevel: H = 'h3' } = Astro.props;
+const t = useTranslations(lang);
+const cat = categories[post.data.category];
+const seed = [...post.id].reduce((a, c) => a + c.charCodeAt(0), 0);
+const cover = lightField(60, 20, [{ cx: 0.55, cy: 0.5, rx: 0.5, ry: 0.55, power: 0.85 }], seed);
+---
+<article class="card">
+  <div class="card__cover" aria-hidden="true"><pre>{cover}</pre></div>
+  <div class="card__meta">
+    <span class="card__chip">{cat.chip[lang]}</span>
+    <span class="meta card__date"><time datetime={post.data.date.toISOString()}>{formatDate(post.data.date, lang, 'long')}</time> · {post.data.readingTime} {t('post.readShort')}</span>
+  </div>
+  <H class="card__title"><a href={postUrl(post)} data-post-link={postSlug(post)}>{post.data.title}</a></H>
+  <p class="card__desc">{post.data.description}</p>
+</article>
+
+<style>
+  .card {
+    position: relative;
+    display: flex; flex-direction: column; gap: 16px;
+    padding: 20px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+  }
+  .card:hover, .card:focus-within { border-color: var(--border-strong); background: var(--bg-elevated); }
+  .card__cover { height: 196px; overflow: hidden; border-radius: var(--radius-md); background: var(--bg-ascii); }
+  .card__cover pre {
+    margin: 0; font-family: var(--font-mono); font-size: 9px; line-height: 10px; letter-spacing: 0.04em; white-space: pre;
+    color: transparent; background-clip: text; -webkit-background-clip: text;
+    background-image: linear-gradient(133deg, rgb(27 82 216 / 0.85) 0%, rgb(94 167 255 / 0.85) 18%, rgb(244 247 255 / 0.85) 37%, rgb(246 185 94 / 0.85) 54%, rgb(217 118 44 / 0.85) 66%, rgb(110 222 196 / 0.85) 77%);
+  }
+  .card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .card__chip {
+    padding: 8px 16px; border-radius: var(--radius-full);
+    border: 1px solid var(--border-default); background: var(--bg-surface);
+    font-size: var(--type-small-size); line-height: var(--type-small-lh); color: var(--text-secondary);
+  }
+  .card__date { color: var(--text-muted); }
+  .card__title { font-weight: 500; font-size: var(--type-h3-size); line-height: var(--type-h3-lh); letter-spacing: -0.01em; color: var(--text-primary); }
+  /* link esticado: o card inteiro é clicável, com um único alvo de foco */
+  .card__title a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+  .card__title a:focus-visible { outline: none; }
+  .card:has(.card__title a:focus-visible) { outline: 2px solid var(--accent-sky); outline-offset: 3px; }
+  .card__desc { font-size: var(--type-small-size); line-height: var(--type-small-lh); color: var(--text-secondary); }
+</style>

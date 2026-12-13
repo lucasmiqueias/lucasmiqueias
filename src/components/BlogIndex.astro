@@ -1,0 +1,33 @@
+---
+import Base from '../layouts/Base.astro';
+import Header from './Header.astro';
+import Footer from './Footer.astro';
+import PostCard from './PostCard.astro';
+import { getPosts } from '../lib/posts';
+import { useTranslations, type Lang } from '../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const posts = await getPosts(lang);
+---
+<Base lang={lang} title={t('blog.title')} description={t('blog.intro')}>
+  <Header lang={lang} />
+  <main id="conteudo" class="container blog">
+    <p class="meta blog__eyebrow">{t('blog.title').toUpperCase()}</p>
+    <h1 class="blog__title">{t('blog.intro')}</h1>
+    {posts.length === 0 ? (
+      <p class="blog__empty">{t('blog.empty')}</p>
+    ) : (
+      <div class="blog__grid">{posts.map((p) => <PostCard post={p} lang={lang} headingLevel="h2" />)}</div>
+    )}
+  </main>
+  <Footer lang={lang} />
+</Base>
+
+<style>
+  .blog { padding-block: 64px 96px; display: flex; flex-direction: column; gap: 24px; }
+  .blog__eyebrow { color: var(--accent-sky); }
+  .blog__title { max-width: 720px; font-family: var(--font-serif); font-weight: 400; font-size: var(--type-h1-size); line-height: var(--type-h1-lh); letter-spacing: -0.01em; margin-bottom: 24px; }
+  .blog__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px; }
+  .blog__empty { color: var(--text-secondary); }
+</style>

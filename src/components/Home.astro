@@ -4,19 +4,32 @@ import Header from './Header.astro';
 import Hero from './Hero.astro';
 import About from './About.astro';
 import Footer from './Footer.astro';
-import { getPosts } from '../lib/posts';
-import type { Lang } from '../i18n/ui';
-interface Props { lang: Lang; title?: string; description?: string }
-const { lang, title, description } = Astro.props;
+import PostReader from './PostReader.astro';
+import { getPosts, type Post } from '../lib/posts';
+import { localePath, useTranslations, type Lang } from '../i18n/ui';
+interface Props {
+  lang: Lang;
+  /** Post aberto na camada de leitura (rotas /blog/slug). */
+  post?: Post;
+}
+const { lang, post } = Astro.props;
 const posts = await getPosts(lang);
+const t = useTranslations(lang);
 ---
-<Base lang={lang} title={title} description={description}>
-  <slot name="head" slot="head" />
-  <Header lang={lang} />
-  <main id="conteudo">
-    <Hero lang={lang} posts={posts.slice(0, 3)} />
-    <About lang={lang} />
-  </main>
-  <Footer lang={lang} />
-  <slot />
+<Base lang={lang} title={post?.data.title} description={post?.data.description} ogType={post ? 'article' : 'website'}>
+  <div class="page" data-page>
+    <Header lang={lang} />
+    <main id="conteudo">
+      <Hero lang={lang} posts={posts.slice(0, 3)} />
+      <About lang={lang} />
+    </main>
+    <Footer lang={lang} />
+  </div>
+  <div class="reader-root" data-reader-root data-home={localePath(lang, '/')} data-home-title={t('meta.title')}>
+    {post && <PostReader post={post} lang={lang} />}
+  </div>
+  <script>
+    import { initReader } from '../scripts/reader';
+    initReader();
+  </script>
 </Base>

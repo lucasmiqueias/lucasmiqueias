@@ -1,0 +1,11 @@
+---
+import Home from '../../../components/Home.astro';
+import { getPosts, postSlug, type Post } from '../../../lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPosts('en');
+  return posts.map((post) => ({ params: { slug: postSlug(post) }, props: { post } }));
+}
+const { post } = Astro.props as { post: Post };
+---
+<Home lang="en" post={post} />
