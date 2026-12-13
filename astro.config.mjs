@@ -10,6 +10,10 @@ export default defineConfig({
     locales: ['pt', 'en'],
     routing: { prefixDefaultLocale: false },
   },
+  vite: {
+    // three.js entra só na ilha do hero, carregada sob demanda (chunk próprio, ~500 KB / ~130 KB gzip).
+    build: { chunkSizeWarningLimit: 700 },
+  },
   markdown: {
     shikiConfig: { theme: 'github-dark-dimmed' },
   },
