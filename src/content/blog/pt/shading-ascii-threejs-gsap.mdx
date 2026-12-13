@@ -1,0 +1,37 @@
+---
+title: 'Shading ASCII em tempo real com Three.js e GSAP'
+description: 'Como o retrato do hero deste site vira caracteres na GPU: atlas de glifos, luminância, chuva e um glitch que segue o cursor.'
+date: 2026-11-14
+category: engenharia
+readingTime: 6
+example: true
+---
+
+> **Post de exemplo.** Este texto é um conteúdo provisório para validar o layout do blog.
+
+O fundo do hero é um único plano em Three.js. Um fragment shader divide a tela numa grade de células e, para cada célula, escolhe um caractere conforme o brilho da foto naquele ponto.
+
+## Atlas de glifos
+
+Desenhamos a rampa ` .:-=+*#%@` num canvas e enviamos como textura. Cada célula lê o glifo certo pelo índice de luminância.
+
+```glsl
+float lum = dot(texture2D(uPhoto, cellUv).rgb, vec3(0.299, 0.587, 0.114));
+float idx = floor(lum * (uRampSize - 1.0) + 0.5);
+vec2 glyphUv = vec2((idx + local.x) / uRampSize, local.y);
+float ink = texture2D(uAtlas, glyphUv).r;
+```
+
+## Chuva e glitch
+
+A chuva é um hash por coluna que desce com o tempo. Perto do cursor, deslocamos a amostragem num raio com queda gaussiana e separamos os canais de cor em ±3px.
+
+> A animação mais elegante é aquela que você sente no ritmo da página antes de perceber que existe uma GPU trabalhando por trás.
+
+## Acessibilidade
+
+Com `prefers-reduced-motion` ou sem WebGL, o shader nem carrega: o retrato aparece como ASCII estático, gerado no build.
+
+## Conclusão
+
+Uma técnica antiga, a arte ASCII, ganha vida nova quando a GPU faz o trabalho pesado e o design decide onde a luz cai.

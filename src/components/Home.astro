@@ -1,0 +1,22 @@
+---
+import Base from '../layouts/Base.astro';
+import Header from './Header.astro';
+import Hero from './Hero.astro';
+import About from './About.astro';
+import Footer from './Footer.astro';
+import { getPosts } from '../lib/posts';
+import type { Lang } from '../i18n/ui';
+interface Props { lang: Lang; title?: string; description?: string }
+const { lang, title, description } = Astro.props;
+const posts = await getPosts(lang);
+---
+<Base lang={lang} title={title} description={description}>
+  <slot name="head" slot="head" />
+  <Header lang={lang} />
+  <main id="conteudo">
+    <Hero lang={lang} posts={posts.slice(0, 3)} />
+    <About lang={lang} />
+  </main>
+  <Footer lang={lang} />
+  <slot />
+</Base>

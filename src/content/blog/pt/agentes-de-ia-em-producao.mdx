@@ -1,0 +1,45 @@
+---
+title: 'Agentes de IA em produção: lições de arquitetura'
+description: 'O que muda quando um agente sai do protótipo e passa a atender gente de verdade: contexto, ferramentas, observabilidade e o papel do design.'
+date: 2026-12-10
+category: ia
+readingTime: 5
+example: true
+---
+
+> **Post de exemplo.** Este texto é um conteúdo provisório para validar o layout do blog.
+
+Um agente que funciona no notebook raramente sobrevive ao primeiro dia em produção. A diferença não está no modelo, e sim em tudo o que fica em volta dele: o contexto que ele recebe, as ferramentas que pode chamar e o que acontece quando ele erra.
+
+## Contexto é produto
+
+O prompt é a interface mais subestimada do sistema. Ele carrega regras de negócio, tom de voz e limites. Tratá-lo como código — versionado, revisado e testado — evita que uma mudança "inofensiva" quebre fluxos inteiros.
+
+- Separe instruções fixas de dados recuperados (RAG).
+- Meça o tamanho do contexto em cada etapa.
+- Registre a versão do prompt junto de cada resposta.
+
+## Ferramentas com contrato
+
+Cada ferramenta que o agente chama precisa de um contrato claro: entrada validada, saída previsível e erros que o próprio agente consiga interpretar.
+
+```ts
+const buscarPedido = tool({
+  name: 'buscar_pedido',
+  input: z.object({ pedidoId: z.string().min(6) }),
+  async run({ pedidoId }) {
+    const pedido = await api.pedidos.get(pedidoId);
+    return pedido ?? { erro: 'Pedido não encontrado' };
+  },
+});
+```
+
+## Observabilidade antes de escala
+
+> O agente mais confiável é aquele cujo erro você consegue explicar em cinco minutos.
+
+Rastreie cada passo — mensagem, chamada de ferramenta e decisão — e revise conversas reais toda semana. É ali que o design de conversa encontra a engenharia.
+
+## Conclusão
+
+Agentes em produção são sistemas distribuídos com linguagem natural no meio. O rigor de engenharia mantém o sistema de pé; o olhar de design mantém a conversa humana.
