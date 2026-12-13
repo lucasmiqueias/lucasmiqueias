@@ -44,10 +44,21 @@ const enUrl = new URL(switchLangPath(Astro.url, 'en'), Astro.site);
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content={lang === 'pt' ? 'pt_BR' : 'en_US'} />
     <meta name="twitter:card" content="summary" />
+    <script is:inline>
+      // Esconde só os elementos da intro até o GSAP assumir (com rede de segurança).
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.documentElement.classList.add('motion');
+        setTimeout(function () { document.documentElement.classList.add('motion-ready'); }, 2500);
+      }
+    </script>
     <slot name="head" />
   </head>
   <body>
     <a class="skip-link" href="#conteudo" data-skip>{t('skip')}</a>
     <slot />
+    <script>
+      import { initLangMotion } from '../scripts/lang-motion';
+      initLangMotion();
+    </script>
   </body>
 </html>

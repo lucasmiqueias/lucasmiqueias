@@ -14,7 +14,7 @@ const posts = await getPosts(lang);
   <Header lang={lang} />
   <main id="conteudo" class="container blog">
     <p class="meta blog__eyebrow">{t('blog.title').toUpperCase()}</p>
-    <h1 class="blog__title">{t('blog.intro')}</h1>
+    <h1 class="blog__title" data-scramble>{t('blog.intro')}</h1>
     {posts.length === 0 ? (
       <p class="blog__empty">{t('blog.empty')}</p>
     ) : (
