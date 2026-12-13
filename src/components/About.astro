@@ -10,13 +10,13 @@ const items = timeline[lang];
   <div class="container about__inner">
     <div class="about__left">
       <AsciiField variant="about" class="about__light" />
-      <h2 id="about-title" class="meta about__eyebrow">{t('about.eyebrow')}</h2>
-      <p class="about__summary">{t('about.summary')}</p>
+      <h2 id="about-title" class="meta about__eyebrow" data-scramble>{t('about.eyebrow')}</h2>
+      <p class="about__summary" data-scramble>{t('about.summary')}</p>
       <a class="btn btn--ghost about__cv" href={social.linkedin} target="_blank" rel="me noopener noreferrer">{t('about.cv')}</a>
     </div>
 
     <div class="about__right">
-      <h3 class="meta about__label about__label--amber">{t('about.timeline')}</h3>
+      <h3 class="meta about__label about__label--amber" data-scramble>{t('about.timeline')}</h3>
       <ol class="timeline" role="list" data-timeline>
         {items.map((m, i) => (
           <li class:list={['milestone', { 'milestone--current': m.current, 'milestone--last': i === items.length - 1 }]} data-milestone>

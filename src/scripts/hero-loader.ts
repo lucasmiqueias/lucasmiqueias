@@ -13,13 +13,18 @@ export function initHero() {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   if (motion.matches || !hasWebGL()) return;
 
+  hero.dataset.live = 'pending';
   let started = false;
   const start = () => {
     if (started) return;
     started = true;
     import('./hero-ascii')
       .then(({ mountHeroAscii }) => mountHeroAscii(hero, mount, mount.dataset.photo ?? ''))
-      .catch((err) => console.warn('[hero] WebGL indisponível, mantendo o fallback estático.', err));
+      .catch((err) => {
+        console.warn('[hero] WebGL indisponível, mantendo o fallback estático.', err);
+        hero.dataset.live = 'failed';
+        hero.dispatchEvent(new CustomEvent('hero:revealed'));
+      });
   };
 
   const idle = (cb: () => void) =>

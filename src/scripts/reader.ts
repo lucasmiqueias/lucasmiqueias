@@ -7,6 +7,10 @@
  * - Enquanto aberta, o resto da página fica `inert` (foco preso na camada) e sem scroll.
  */
 type Opts = { push?: boolean };
+type Motion = typeof import('./reader-motion');
+
+let motion: Promise<Motion> | null = null;
+const loadMotion = () => (motion ??= import('./reader-motion'));
 
 const SEL_LINK = 'a[data-post-link]';
 
@@ -23,7 +27,7 @@ export function initReader() {
 
   const background = () => [...document.body.children].filter((el) => el !== root && el.tagName !== 'SCRIPT') as HTMLElement[];
 
-  function activate(el: HTMLElement) {
+  function activate(el: HTMLElement, animate = true) {
     cleanup?.();
     current = el;
     document.body.classList.add('is-locked');
@@ -31,14 +35,24 @@ export function initReader() {
     if (el.dataset.title) document.title = el.dataset.title;
     cleanup = wire(el);
     el.focus({ preventScroll: true });
+    if (animate) loadMotion().then((m) => m.enter(el, opener)).catch(() => undefined);
     document.dispatchEvent(new CustomEvent('reader:open', { detail: { el, opener } }));
   }
 
-  function teardown() {
+  async function teardown() {
     cleanup?.();
     cleanup = null;
-    current?.remove();
+    const el = current;
     current = null;
+    if (el) {
+      try {
+        const m = await Promise.race([loadMotion(), new Promise<null>((r) => setTimeout(() => r(null), 300))]);
+        if (m) await m.leave(el, opener);
+      } catch {
+        /* sem animação */
+      }
+      el.remove();
+    }
     document.body.classList.remove('is-locked');
     background().forEach((b) => (b.inert = false));
     document.title = homeTitle;
@@ -206,6 +220,6 @@ export function initReader() {
   if (initial) {
     history.replaceState({ reader: location.pathname }, '');
     pushed = false;
-    activate(initial);
+    activate(initial, false);
   }
 }

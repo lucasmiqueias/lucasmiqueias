@@ -7,7 +7,7 @@ const t = useTranslations(lang);
 ---
 <section class="toasts" aria-labelledby="toasts-title">
   <div class="toasts__header">
-    <h2 id="toasts-title" class="toasts__title">{t('toasts.title')}</h2>
+    <h2 id="toasts-title" class="toasts__title" data-scramble>{t('toasts.title')}</h2>
     <a class="toasts__all" href={localePath(lang, '/blog/')}>{t('toasts.all')}</a>
   </div>
   {posts.length === 0 ? (
