@@ -6,6 +6,7 @@ import About from './About.astro';
 import Footer from './Footer.astro';
 import PostReader from './PostReader.astro';
 import { getPosts, type Post } from '../lib/posts';
+import { postCover } from '../lib/covers';
 import { localePath, useTranslations, type Lang } from '../i18n/ui';
 interface Props {
   lang: Lang;
@@ -21,6 +22,7 @@ const t = useTranslations(lang);
   title={post?.data.title}
   description={post?.data.description}
   ogType={post ? 'article' : 'website'}
+  ogCover={post ? postCover(post) : undefined}
   skipTarget={post ? '#reader-title' : '#conteudo'}
   locked={!!post}
 >
