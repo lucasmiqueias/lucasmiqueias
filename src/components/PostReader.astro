@@ -1,0 +1,269 @@
+---
+import { render } from 'astro:content';
+import PostCard from './PostCard.astro';
+import { categories, formatDate, localePath, useTranslations, type Lang } from '../i18n/ui';
+import { getPosts, postSlug, postUrl, type Post } from '../lib/posts';
+import photo from '../assets/foto.png';
+import { Image } from 'astro:assets';
+
+interface Props { post: Post; lang: Lang }
+const { post, lang } = Astro.props;
+const t = useTranslations(lang);
+const { Content, headings } = await render(post);
+const toc = headings.filter((h) => h.depth === 2);
+const cat = categories[post.data.category];
+const url = new URL(postUrl(post), Astro.site).toString();
+const path = postUrl(post).replace(/\/$/, '');
+const related = (await getPosts(lang)).filter((p) => p.id !== post.id).slice(0, 3);
+const shareX = `https://x.com/intent/post?url=${encodeURIComponent(url)}&text=${encodeURIComponent(post.data.title)}`;
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+<div
+  class="reader"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="reader-title"
+  data-reader
+  data-slug={postSlug(post)}
+  data-title={`${post.data.title} · Lucas Miqueias`}
+  data-home={localePath(lang, '/')}
+  tabindex="-1"
+>
+  <div class="reader__progress" aria-hidden="true"><span data-reader-progress></span></div>
+
+  <div class="reader__bar">
+    <div class="container reader__bar-inner">
+      <p class="meta reader__slug" title={path}>{path}</p>
+      <div class="reader__actions">
+        <button type="button" class="btn btn--ghost reader__share" data-reader-share data-url={url} data-title={post.data.title} data-copied={t('post.copied')}>{t('post.share')}</button>
+        <a class="btn btn--secondary reader__close" href={localePath(lang, '/')} data-reader-close aria-label={t('post.closeLabel')}>
+          <span class="reader__close-text">{t('post.close')}</span><span class="reader__close-x" aria-hidden="true">×</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <article class="reader__article" lang={lang === 'pt' ? 'pt-BR' : 'en'}>
+    <header class="container reader__head" data-reader-head>
+      <div class="reader__meta">
+        <span class="reader__chip" style={`--cat: ${cat.color}`}>{cat.chip[lang]}</span>
+        <p class="meta reader__date">
+          <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date, lang, 'long')}</time> · {post.data.readingTime} {t('post.readTime')}
+          {post.data.example && <span class="reader__example"> · {t('post.example')}</span>}
+        </p>
+      </div>
+      <h1 id="reader-title" class="reader__title">{post.data.title}</h1>
+      <p class="reader__lead">{post.data.description}</p>
+      <div class="reader__cover" aria-hidden="true"></div>
+    </header>
+
+    <div class="container reader__body">
+      {toc.length > 0 && (
+        <nav class="toc" aria-label={t('post.toc')}>
+          <details class="toc__details" open data-toc>
+            <summary class="meta toc__title">{t('post.toc')}<span class="toc__current" data-toc-current></span></summary>
+            <ol class="toc__list" role="list">
+              {toc.map((h, i) => (
+                <li><a class="toc__item" href={`#${h.slug}`} data-toc-link={h.slug}>{pad(i + 1)}. {h.text}</a></li>
+              ))}
+            </ol>
+          </details>
+        </nav>
+      )}
+
+      <div class="prose" data-reader-content>
+        <Content />
+
+        <aside class="author" aria-label="Autor">
+          <div class="author__info">
+            <Image src={photo} alt="" width={112} height={112} class="author__photo" />
+            <div>
+              <p class="author__name">Lucas Miqueias</p>
+              <p class="author__bio">{t('post.authorBio')}</p>
+            </div>
+          </div>
+          <div class="author__share">
+            <button type="button" class="btn btn--secondary" data-reader-copy data-url={url} data-copied={t('post.copied')}>{t('post.copy')}</button>
+            <a class="btn btn--ghost" href={shareX} target="_blank" rel="noopener noreferrer" aria-label={t('post.shareX')}>X <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="sr-only" role="status" aria-live="polite" data-reader-status></p>
+        </aside>
+      </div>
+    </div>
+  </article>
+
+  {related.length > 0 && (
+    <section class="related" aria-labelledby="related-title">
+      <div class="container">
+        <div class="related__head">
+          <h2 id="related-title" class="related__title">{t('post.related')}</h2>
+          <a class="btn btn--secondary related__back" href={localePath(lang, '/')} data-reader-close>{t('post.back')}</a>
+        </div>
+        <div class="related__grid">
+          {related.map((p) => <PostCard post={p} lang={lang} />)}
+        </div>
+      </div>
+    </section>
+  )}
+</div>
+
+<style>
+  .reader {
+    position: fixed; inset: 0; z-index: 100;
+    overflow-y: auto; overscroll-behavior: contain;
+    background: var(--bg-void);
+    outline: none;
+  }
+  .reader__progress { position: sticky; top: 0; z-index: 3; height: 3px; background: var(--border-subtle); }
+  .reader__progress span {
+    position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--progress, 0));
+    background: linear-gradient(90deg, #2b509e 0%, #f4f7fc 55%, #f06b2e 100%);
+  }
+  .reader__bar {
+    position: sticky; top: 3px; z-index: 2;
+    background: #101218b8; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .reader__bar-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 72px; }
+  .reader__slug {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none;
+    padding: 6px 12px; border-radius: var(--radius-full);
+    border: 1px solid var(--border-subtle); background: var(--bg-surface); color: var(--text-secondary);
+  }
+  .reader__actions { display: flex; gap: 12px; flex: none; }
+  .reader__close-x { display: none; font-size: 22px; line-height: 24px; }
+
+  .reader__head { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; padding-top: 64px; padding-bottom: 48px; }
+  .reader__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+  .reader__chip {
+    padding: 8px 16px; border-radius: var(--radius-full);
+    background: var(--accent-glow-white); color: var(--text-inverse);
+    font-weight: 500; font-size: var(--type-small-size); line-height: var(--type-small-lh);
+  }
+  .reader__date { color: var(--text-muted); }
+  .reader__title { max-width: 920px; font-family: var(--font-serif); font-weight: 400; font-size: var(--type-h1-size); line-height: var(--type-h1-lh); letter-spacing: -0.01em; color: var(--text-primary); text-wrap: balance; }
+  .reader__lead { max-width: 780px; font-size: var(--type-lead-size); line-height: var(--type-lead-lh); letter-spacing: -0.005em; color: var(--text-secondary); }
+  .reader__cover {
+    width: 100%; height: 440px; border-radius: var(--radius-xl); border: 1px solid var(--border-subtle);
+    background:
+      radial-gradient(ellipse 64% 30% at 18% 19%, rgb(240 107 46 / 0.56) 0%, rgb(247 164 89 / 0.28) 50%, rgb(126 85 48 / 0.14) 75%, transparent 100%),
+      radial-gradient(ellipse 54% 52% at 35% 42%, rgb(244 247 252 / 0.62) 0%, rgb(183 211 242 / 0.55) 17%, rgb(123 174 232 / 0.48) 35%, rgb(83 127 195 / 0.43) 53%, rgb(43 80 158 / 0.38) 72%, rgb(24 43 83 / 0.19) 86%, transparent 100%),
+      var(--bg-void);
+  }
+
+  .reader__body { display: flex; gap: 80px; align-items: flex-start; padding-top: 16px; padding-bottom: 80px; }
+  .toc { position: sticky; top: 100px; flex: 0 0 240px; padding-top: 8px; }
+  .toc__details > summary { list-style: none; cursor: default; pointer-events: none; }
+  .toc__details > summary::-webkit-details-marker { display: none; }
+  .toc__title { color: var(--text-muted); }
+  .toc__current { display: none; }
+  .toc__list { display: flex; flex-direction: column; gap: 14px; margin: 14px 0 0; padding: 0; list-style: none; }
+  .toc__item {
+    display: flex; gap: 10px; align-items: center; padding: 4px 0;
+    font-size: var(--type-small-size); line-height: var(--type-small-lh); color: var(--text-secondary);
+    border-radius: var(--radius-xs);
+  }
+  .toc__item::before { content: ''; flex: none; width: 2px; height: 16px; background: var(--border-subtle); transition: background-color var(--dur-fast) ease; }
+  .toc__item:hover { color: var(--text-primary); }
+  .toc__item[aria-current='true'] { color: var(--accent-sky); }
+  .toc__item[aria-current='true']::before { background: var(--accent-sky); }
+
+  .prose { flex: 1; min-width: 0; max-width: 680px; display: flex; flex-direction: column; gap: 28px; counter-reset: h2; }
+  .prose :global(p), .prose :global(li) { font-size: 18px; line-height: 31px; color: var(--text-secondary); }
+  .prose > :global(p:first-of-type) { color: var(--text-primary); }
+  .prose :global(h2) {
+    font-family: var(--font-serif); font-weight: 400; font-size: 36px; line-height: 42px; letter-spacing: -0.005em; color: var(--text-primary);
+    scroll-margin-top: 100px;
+  }
+  .prose :global(h2)::before { counter-increment: h2; content: counter(h2, decimal-leading-zero) '. '; }
+  .prose :global(h3) { font-weight: 500; font-size: var(--type-h3-size); line-height: var(--type-h3-lh); color: var(--text-primary); scroll-margin-top: 100px; }
+  .prose :global(a:not(.btn)) { color: var(--accent-sky); text-decoration: underline; text-underline-offset: 3px; }
+  .prose :global(strong) { color: var(--text-primary); font-weight: 500; }
+  .prose :global(ul), .prose :global(ol) { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 8px; }
+  .prose :global(li::marker) { color: var(--accent-sky); }
+  .prose :global(:not(pre) > code) {
+    font-family: var(--font-mono); font-size: 0.85em; padding: 2px 6px; border-radius: var(--radius-xs);
+    background: var(--bg-elevated); color: var(--text-primary);
+  }
+  .prose :global(blockquote) {
+    position: relative; margin: 0; padding: 20px 24px 20px 47px;
+    border-radius: var(--radius-md); background: var(--bg-surface);
+  }
+  .prose :global(blockquote)::before { content: ''; position: absolute; left: 24px; top: 20px; bottom: 20px; width: 3px; border-radius: 2px; background: var(--accent-solar); }
+  .prose :global(blockquote p) { font-family: var(--font-serif); font-style: italic; font-size: 24px; line-height: 34px; letter-spacing: -0.005em; color: var(--text-primary); }
+  .prose :global(blockquote strong) { font-family: var(--font-sans); font-style: normal; }
+  .prose :global(pre) {
+    margin: 0; padding: 24px; border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle); background: var(--bg-surface) !important;
+    font-family: var(--font-mono); font-size: 14px; line-height: 24px; overflow-x: auto;
+  }
+  .prose :global(pre[data-language])::before {
+    content: attr(data-language); display: block; margin-bottom: 12px;
+    font-size: 12px; line-height: 18px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent-sky);
+  }
+  .prose :global(pre code) { font-family: inherit; }
+  .prose :global(img) { border-radius: var(--radius-lg); border: 1px solid var(--border-subtle); }
+  .prose :global(figcaption) { font-size: var(--type-small-size); line-height: var(--type-small-lh); color: var(--text-muted); margin-top: 10px; }
+
+  .author {
+    display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap;
+    padding: 24px; border-radius: var(--radius-lg); border: 1px solid var(--border-subtle); background: var(--bg-surface);
+  }
+  .author__info { display: flex; align-items: center; gap: 16px; }
+  .author__photo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex: none; }
+  .author__name { font-weight: 500; color: var(--text-primary) !important; font-size: var(--type-ui-size) !important; line-height: var(--type-ui-lh) !important; }
+  .author__bio { max-width: 320px; font-size: var(--type-small-size) !important; line-height: var(--type-small-lh) !important; color: var(--text-secondary); }
+  .author__share { display: flex; gap: 8px; }
+
+  .related { border-top: 1px solid var(--border-subtle); padding-block: 48px 80px; }
+  .related__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+  .related__title { font-family: var(--font-serif); font-weight: 400; font-size: 36px; line-height: 42px; letter-spacing: -0.005em; }
+  .related__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 384px)); gap: 24px; }
+
+  @media (max-width: 1100px) {
+    .reader__body { gap: 48px; }
+    .toc { flex-basis: 200px; }
+    .related__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 860px) {
+    .reader__body { flex-direction: column; align-items: stretch; gap: 20px; }
+    .toc { position: static; width: 100%; flex: none; padding: 0; }
+    .toc__details { border-radius: var(--radius-md); border: 1px solid var(--border-subtle); background: var(--bg-surface); }
+    .toc__details > summary {
+      pointer-events: auto; cursor: pointer;
+      display: flex; justify-content: space-between; gap: 8px; padding: 12px 16px;
+      font-family: var(--font-sans); font-size: var(--type-small-size); line-height: var(--type-small-lh);
+      letter-spacing: 0; text-transform: none; color: var(--text-secondary);
+    }
+    .toc__details > summary::after { content: '▾'; color: var(--text-muted); }
+    .toc__details[open] > summary::after { content: '▴'; }
+    .toc__list { margin: 0; padding: 0 16px 16px; }
+  }
+
+  @media (max-width: 767px) {
+    .reader__bar-inner { height: 56px; }
+    .reader__slug { padding: 0; border: 0; background: none; }
+    .reader__share { display: none; }
+    .reader__close { padding: 10px 18px; }
+    .reader__close-text { display: none; }
+    .reader__close-x { display: inline; }
+    .reader__head { padding-top: 28px; padding-bottom: 20px; gap: 20px; }
+    .reader__lead { font-size: 17px; line-height: 28px; }
+    .reader__cover { height: 200px; border-radius: var(--radius-lg); }
+    .prose { gap: 20px; }
+    .prose :global(p), .prose :global(li) { font-size: 16px; line-height: 26px; }
+    .prose :global(h2) { font-size: 28px; line-height: 34px; }
+    .prose :global(blockquote) { padding: 16px 19px 16px 36px; }
+    .prose :global(blockquote)::before { left: 19px; top: 16px; bottom: 16px; }
+    .prose :global(blockquote p) { font-size: 20px; line-height: 28px; }
+    .prose :global(pre) { padding: 17px; font-size: 12.5px; line-height: 20px; }
+    .author { padding: 17px 20px; }
+    .author__photo { width: 44px; height: 44px; }
+    .related { padding-block: 32px 48px; }
+    .related__head { margin-bottom: 20px; }
+    .related__title { font-size: 28px; line-height: 34px; }
+    .related__back { display: none; }
+    .related__grid { grid-template-columns: 1fr; }
+  }
+</style>

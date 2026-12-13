@@ -35,12 +35,16 @@ const pt = {
   'footer.eyebrow': 'CONTATO',
   'footer.title': 'Vamos conversar.',
   'footer.rights': '© 2026 Lucas Miqueias · Feito com tipografia, código e luz.',
-  'post.close': 'Fechar',
-  'post.closeHint': 'Fechar (Esc)',
+  'post.close': 'Fechar · Esc',
+  'post.closeLabel': 'Fechar artigo',
+  'post.back': 'Voltar ao início · Esc',
   'post.toc': 'NESTE ARTIGO',
   'post.readTime': 'MIN DE LEITURA',
+  'post.readShort': 'MIN',
   'post.example': 'EXEMPLO',
   'post.share': 'Compartilhar ↗',
+  'post.shareX': 'Compartilhar no X',
+  'post.dialog': 'Artigo',
   'post.copy': 'Copiar link',
   'post.copied': 'Link copiado',
   'post.related': 'Continuar lendo',
@@ -83,12 +87,16 @@ const en: Record<UIKey, string> = {
   'footer.eyebrow': 'CONTACT',
   'footer.title': 'Let’s talk.',
   'footer.rights': '© 2026 Lucas Miqueias · Built with typography, code and light.',
-  'post.close': 'Close',
-  'post.closeHint': 'Close (Esc)',
+  'post.close': 'Close · Esc',
+  'post.closeLabel': 'Close article',
+  'post.back': 'Back to home · Esc',
   'post.toc': 'IN THIS ARTICLE',
   'post.readTime': 'MIN READ',
+  'post.readShort': 'MIN',
   'post.example': 'EXAMPLE',
   'post.share': 'Share ↗',
+  'post.shareX': 'Share on X',
+  'post.dialog': 'Article',
   'post.copy': 'Copy link',
   'post.copied': 'Link copied',
   'post.related': 'Keep reading',
@@ -159,16 +167,21 @@ export function switchLangPath(url: URL, target: Lang) {
 }
 
 export const categories = {
-  ia: { pt: 'IA & AGENTES', en: 'AI & AGENTS', color: 'var(--neon-cyan)' },
-  design: { pt: 'DESIGN SYSTEMS', en: 'DESIGN SYSTEMS', color: 'var(--neon-amber)' },
-  engenharia: { pt: 'ENGENHARIA', en: 'ENGINEERING', color: 'var(--neon-mint)' },
-  tecnologia: { pt: 'TECNOLOGIA', en: 'TECHNOLOGY', color: 'var(--accent-sky)' },
+  ia: { pt: 'IA & AGENTES', en: 'AI & AGENTS', chip: { pt: 'IA', en: 'AI' }, color: 'var(--neon-cyan)' },
+  design: { pt: 'DESIGN SYSTEMS', en: 'DESIGN SYSTEMS', chip: { pt: 'Design', en: 'Design' }, color: 'var(--neon-amber)' },
+  engenharia: { pt: 'ENGENHARIA', en: 'ENGINEERING', chip: { pt: 'Engenharia', en: 'Engineering' }, color: 'var(--neon-mint)' },
+  tecnologia: { pt: 'TECNOLOGIA', en: 'TECHNOLOGY', chip: { pt: 'Tecnologia', en: 'Technology' }, color: 'var(--accent-sky)' },
 } as const;
 export type Category = keyof typeof categories;
 
+/** "10 dez" / "Dec 10" (toasts) ou "12 DEZ 2026" / "DEC 12, 2026" (leitura). */
 export function formatDate(date: Date, lang: Lang, style: 'short' | 'long' = 'short') {
   const locale = lang === 'pt' ? 'pt-BR' : 'en-US';
-  const opts: Intl.DateTimeFormatOptions =
-    style === 'short' ? { day: 'numeric', month: 'short', timeZone: 'UTC' } : { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' };
-  return new Intl.DateTimeFormat(locale, opts).format(date).replace(/\./g, '').replace(' de ', ' ');
+  const parts = new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).formatToParts(date);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value.replace('.', '') ?? '';
+  const day = String(Number(get('day')));
+  const month = get('month');
+  const year = get('year');
+  if (lang === 'pt') return style === 'short' ? `${day} ${month}` : `${get('day')} ${month} ${year}`.toUpperCase();
+  return style === 'short' ? `${month} ${day}` : `${month} ${get('day')}, ${year}`.toUpperCase();
 }
