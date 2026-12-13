@@ -59,6 +59,7 @@ const ogImage = new URL(og.src, Astro.site).toString();
     <meta name="twitter:image" content={ogImage} />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <script is:inline>
+      document.documentElement.classList.add('js');
       // Esconde só os elementos da intro até o GSAP assumir (com rede de segurança).
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
         document.documentElement.classList.add('motion');
