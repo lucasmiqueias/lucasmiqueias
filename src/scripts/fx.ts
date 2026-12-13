@@ -1,5 +1,6 @@
 /**
- * Micro-interações dos botões e dos toasts de post, na linguagem do ASCII do hero:
+ * Micro-interações dos botões, na linguagem do ASCII do hero (os cards de post ficam limpos:
+ * o ASCII fica no fundo e no retrato, não em cada componente):
  * - hover/foco: o texto faz scramble → decode, um glitch RGB sutil e caracteres que se
  *   reorganizam sobre a borda;
  * - entrada: decode quando o elemento aparece na tela;
@@ -8,7 +9,7 @@
  * O texto real nunca muda: cada letra fica transparente e o glifo é desenhado por cima (.scr),
  * então leitores de tela e o layout não são afetados.
  */
-const SEL = '.btn, .toast, .card';
+const SEL = '.btn';
 const GLYPHS = '·:+*#%@<>/|=';
 const EDGE = ' ·.:-=+*#%@';
 const pick = (s = GLYPHS) => s[(Math.random() * s.length) | 0];
@@ -48,11 +49,6 @@ function wrapChars(root: HTMLElement): HTMLElement[] {
 function setup(el: HTMLElement): Fx {
   let fx = state.get(el);
   if (fx) return fx;
-  const label = el.classList.contains('toast')
-    ? el.querySelector<HTMLElement>('.toast__title') ?? el
-    : el.classList.contains('card')
-      ? el.querySelector<HTMLElement>('.card__title a') ?? el
-      : el;
   const edge = document.createElement('span');
   edge.className = 'fx-edge';
   edge.setAttribute('aria-hidden', 'true');
@@ -61,7 +57,7 @@ function setup(el: HTMLElement): Fx {
   top.className = 'fx-edge__row fx-edge__row--top';
   bottom.className = 'fx-edge__row fx-edge__row--bottom';
   edge.append(top, bottom);
-  fx = { chars: wrapChars(label), edge, top, bottom, timer: 0, playing: false };
+  fx = { chars: wrapChars(el), edge, top, bottom, timer: 0, playing: false };
   el.append(edge);
   el.dataset.fx = '';
   state.set(el, fx);
@@ -167,27 +163,13 @@ export function initFx() {
     }
   });
 
-  // Entrada: decode quando aparece (no hero, depois da intro). Cards entram em sequência (stagger).
-  const cards = [...document.querySelectorAll<HTMLElement>('.card')];
-  cards.forEach((c) => c.classList.add('fx-enter'));
-  let batch = 0;
-  let batchTimer = 0;
+  // Entrada: decode quando aparece (no hero, depois da intro).
   const io = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
         io.unobserve(entry.target);
         const el = entry.target as HTMLElement;
-        if (el.classList.contains('fx-enter')) {
-          const delay = batch++ * 90;
-          window.clearTimeout(batchTimer);
-          batchTimer = window.setTimeout(() => (batch = 0), 400);
-          window.setTimeout(() => {
-            el.classList.remove('fx-enter');
-            if (enabled()) decode(setup(el), 480);
-          }, delay);
-          continue;
-        }
         const delay = el.closest('[data-hero]') ? 1500 : 0;
         window.setTimeout(() => enabled() && decode(setup(el), 420), delay);
       }

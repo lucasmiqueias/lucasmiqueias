@@ -138,14 +138,14 @@ export const timeline: Record<Lang, Milestone[]> = {
   ],
 };
 
-export const stack: { label: string; prism?: boolean }[] = [
+export const stack: { label: string }[] = [
   { label: 'React' },
-  { label: 'React Flow', prism: true },
-  { label: 'TypeScript / JavaScript' },
+  { label: 'React Flow' },
+  { label: 'TypeScript' },
   { label: 'Figma' },
   { label: 'Penpot' },
-  { label: 'LangChain / Python', prism: true },
-  { label: 'LLMs', prism: true },
+  { label: 'LangChain' },
+  { label: 'LLMs' },
 ];
 
 export function useTranslations(lang: Lang) {

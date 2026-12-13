@@ -35,9 +35,7 @@ const items = timeline[lang];
 
       <div class="stack">
         <h3 class="meta about__label about__label--mint">{t('about.stack')}</h3>
-        <ul class="stack__chips" role="list">
-          {stack.map((s) => <li class:list={['chip', { 'chip--prism': s.prism }]}>{s.label}</li>)}
-        </ul>
+        <p class="meta stack__line">{stack.map((s) => s.label).join(' · ')}</p>
       </div>
     </div>
   </div>
@@ -68,7 +66,7 @@ const items = timeline[lang];
   .milestone__summary { font-size: var(--type-small-size); line-height: var(--type-small-lh); color: var(--text-secondary); }
 
   .stack { display: flex; flex-direction: column; gap: 14px; }
-  .stack__chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .stack__line { margin: 0; color: var(--text-secondary); text-transform: none; }
 
   @media (max-width: 1100px) {
     .about__inner { gap: 48px; }
@@ -80,6 +78,5 @@ const items = timeline[lang];
     .about__left { flex: none; width: 100%; gap: 20px; }
     :global(.about__light) { display: none; }
     .about__right { width: 100%; }
-    .stack__chips { gap: 8px; }
   }
 </style>

@@ -4,7 +4,7 @@
  *
  * 02 · Hero: manifesto em scramble (680ms), assinatura + CTA em fade-up, toasts em sequência (stagger 120ms).
  * 03 · Scroll hero → sobre: o retrato se dissolve e gira em Y (scrub 0.6).
- * 04 · Sobre: bio em fade-up, linha do tempo desenhada no scroll (scrub 0.5), chips em cascata (45ms).
+ * 04 · Sobre: bio em fade-up, linha do tempo desenhada no scroll (scrub 0.5).
  * 06 · Rodapé: o campo ASCII sobe em paralaxe (scrub 0.7).
  */
 import { gsap } from 'gsap';
@@ -106,12 +106,6 @@ function about() {
       if (line) tl.fromTo(line, { scaleY: 0 }, { scaleY: 1, duration: 1, ease: 'none' }, i + 0.1);
     });
   }
-
-  const chips = section.querySelectorAll<HTMLElement>('.stack__chips .chip');
-  gsap.fromTo(chips, { opacity: 0, scale: 0.94 }, {
-    opacity: 1, scale: 1, duration: 0.42, ease: 'power2.out', stagger: 0.045,
-    scrollTrigger: { trigger: section.querySelector('.stack'), start: 'top 88%', once: true },
-  });
 }
 
 function footer() {
