@@ -1,19 +1,23 @@
 ---
 import PostToasts from './PostToasts.astro';
 import { portraitAscii } from '../lib/portrait';
+import { portraitLuma } from '../lib/portrait-luma';
 import { useTranslations, type Lang } from '../i18n/ui';
 import type { Post } from '../lib/posts';
 interface Props { lang: Lang; posts: Post[] }
 const { lang, posts } = Astro.props;
 const t = useTranslations(lang);
 const ascii = await portraitAscii();
+const luma = await portraitLuma();
 ---
-<section class="hero" aria-labelledby="hero-title" data-hero>
+<section class="hero" aria-labelledby="hero-title" data-hero data-live="pending" data-luma={luma}>
   <div class="hero__bg" aria-hidden="true">
-    <!-- Fallback estático: retrato ASCII gerado no build (sem WebGL ou com reduced-motion). -->
-    <pre class="hero__ascii ascii-flow" data-hero-static>{ascii}</pre>
-    <!-- Ilha three.js: o canvas só é criado se houver WebGL e movimento permitido. -->
-    <div class="hero__canvas" data-hero-canvas data-photo="/portrait-luma.png"></div>
+    <!-- Sem JS: retrato ASCII em texto, gerado no build. Com JS ele some e o canvas 2D assume. -->
+    <pre class="hero__ascii ascii-flow" data-hero-static style={`--cw:${ascii.cellW}px;--ch:${ascii.cellH}px;--fx:${ascii.faceX}px;--fy:${ascii.faceY}px`}>{ascii.text}</pre>
+    <!-- Canvas 2D ASCII: primeiro quadro, entrada (chuva/decode) e fallback sem WebGL/reduced-motion. -->
+    <div class="hero__ascii2d" data-hero-2d></div>
+    <!-- Ilha three.js: assume com crossfade quando pronta (mesma geometria, sem salto). -->
+    <div class="hero__canvas" data-hero-canvas></div>
     <div class="hero__scanlines"></div>
     <div class="hero__vignette"></div>
   </div>
@@ -41,24 +45,26 @@ const ascii = await portraitAscii();
 <style>
   .hero { position: relative; min-height: 900px; height: 100svh; max-height: 1160px; overflow: clip; background: var(--bg-void); }
   .hero__bg { position: absolute; inset: 0; overflow: hidden; background: var(--bg-ascii); }
+  /* Sem JS: o mesmo retrato, na mesma grade (célula = --cw × --ch), com o rosto ancorado como no canvas. */
   .hero__ascii {
-    --face-x: 69%;
-    position: absolute; top: 4px; left: var(--face-x); transform: translateX(-68%);
-    margin: 0;
-    font-family: var(--font-mono); font-weight: 500; font-size: 9px; line-height: 10.5px; letter-spacing: 0;
+    position: absolute; margin: 0;
+    left: calc(69% - var(--fx)); top: calc(53% - var(--fy));
+    font-family: var(--font-mono); font-weight: 500;
+    font-size: calc(var(--cw) / 0.6); line-height: var(--ch); letter-spacing: 0;
     white-space: pre; user-select: none;
     color: transparent; background-image: var(--prism-gradient);
     background-clip: text; -webkit-background-clip: text;
-    text-shadow: 0 0 12px #4cc9ff6b;
-    transition: opacity 600ms ease;
   }
-  .hero__canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 900ms ease; }
-  .hero__canvas :global(canvas) { width: 100%; height: 100%; }
+  :global(.js) .hero__ascii { display: none; }
+  .hero__ascii2d { position: absolute; inset: 0; transition: opacity 500ms ease; }
+  .hero__canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 500ms ease; }
+  .hero__canvas :global(canvas), .hero__ascii2d :global(canvas) { display: block; width: 100%; height: 100%; }
   .hero.is-live .hero__canvas { opacity: 1; }
-  .hero.is-live .hero__ascii { opacity: 0; }
+  .hero.is-live .hero__ascii2d { opacity: 0; }
   .hero__scanlines {
     position: absolute; inset: 0; pointer-events: none;
-    background: repeating-linear-gradient(180deg, transparent 0 1.5px, rgb(234 244 255 / 0.04) 1.5px 2.5px, transparent 2.5px 4px);
+    /* scanlines bem sutis (o owner achou as anteriores fortes) */
+    background: repeating-linear-gradient(180deg, transparent 0 2px, rgb(234 244 255 / 0.012) 2px 3px, transparent 3px 6px);
   }
   .hero__vignette {
     position: absolute; inset: 0; pointer-events: none;
@@ -97,7 +103,7 @@ const ascii = await portraitAscii();
 
   @media (max-width: 767px) {
     .hero { height: auto; min-height: 0; max-height: none; }
-    .hero__ascii { --face-x: 50%; font-size: 5px; line-height: 6px; top: 0; }
+    .hero__ascii { left: calc(50% - var(--fx)); top: calc(298px - var(--fy)); transform-origin: var(--fx) var(--fy); transform: scale(0.58); }
     .hero__vignette { background: linear-gradient(180deg, rgb(7 9 15 / 0.85) 0, rgb(7 9 15 / 0) 72px, rgb(7 9 15 / 0) 42%, rgb(7 9 15 / 0.82) 52%, rgb(7 9 15 / 0.94) 100%); }
     .hero__inner { display: flex; flex-direction: column; gap: 22px; padding-top: 380px; padding-bottom: 40px; }
     .hero__copy { position: static; width: 100%; gap: 22px; }

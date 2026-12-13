@@ -6,9 +6,9 @@
 // 70 níveis, do mais claro ao mais denso (rampa clássica de Paul Bourke, sem "\").
 export const PORTRAIT_RAMP = " .'`^\",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
 /** Janela de luminância útil da foto realçada (abaixo vira fundo/espaço). */
-export const TONE = { lo: 0.085, hi: 0.7, gamma: 0.72 } as const;
+export const TONE = { lo: 0.1, hi: 0.75, gamma: 0.85 } as const;
 /** Parâmetros do CLAHE (sharp). */
-export const CLAHE = { width: 32, height: 32, maxSlope: 3 } as const;
+export const CLAHE = { width: 20, height: 20, maxSlope: 6 } as const;
 
 export function tone(l: number) {
   const v = Math.min(1, Math.max(0, (l - TONE.lo) / (TONE.hi - TONE.lo)));

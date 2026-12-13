@@ -66,7 +66,7 @@ function heroScroll() {
   const hero = document.querySelector<HTMLElement & { heroAscii?: HeroAscii }>('[data-hero]');
   const about = document.querySelector<HTMLElement>('#sobre');
   if (!hero || !about) return;
-  const layers = hero.querySelectorAll<HTMLElement>('[data-hero-canvas], [data-hero-static]');
+  const layers = hero.querySelectorAll<HTMLElement>('[data-hero-canvas], [data-hero-2d], [data-hero-static]');
   const light = about.querySelector<HTMLElement>('.about__light');
   const tl = gsap.timeline({
     scrollTrigger: { trigger: about, start: 'top bottom', end: 'top 35%', scrub: 0.6 },
@@ -75,7 +75,7 @@ function heroScroll() {
     },
   });
   tl.fromTo(layers, { rotateY: 0, transformPerspective: 1400 }, { rotateY: 42, ease: 'none', duration: 1 }, 0);
-  tl.to(hero.querySelector('[data-hero-static]'), { opacity: 0.15, ease: 'none', duration: 1 }, 0);
+  tl.to(hero.querySelector('[data-hero-2d]'), { opacity: 0.15, ease: 'none', duration: 1 }, 0);
   if (light) tl.fromTo(light, { opacity: 0.2, scale: 0.92, rotateY: -30, transformPerspective: 1200 }, { opacity: 1, scale: 1, rotateY: 0, ease: 'none', duration: 1 }, 0);
 }
 

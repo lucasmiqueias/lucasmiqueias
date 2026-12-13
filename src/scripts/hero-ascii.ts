@@ -19,12 +19,14 @@ import {
   NoColorSpace,
   LinearMipmapLinearFilter,
   Texture,
-  TextureLoader,
+  DataTexture,
+  RGBAFormat,
   Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three';
 import { PORTRAIT_RAMP, TONE } from '../lib/portrait-tone';
+import { decodeLuma, heroLayout, LUMA_SIZE } from './hero-layout';
 
 const RAMP = PORTRAIT_RAMP;
 const EXTRA = '01<>/\\|+*#%@:=';
@@ -121,7 +123,7 @@ const fragmentShader = /* glsl */ `
     vec2 uv = (cc - (uFace - 0.5 * uFaceSize)) / uFaceSize;
     float lum = 0.0;
     if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
-      float l = dot(texture2D(uPhoto, vec2(uv.x, 1.0 - uv.y)).rgb, vec3(0.299, 0.587, 0.114));
+      float l = texture2D(uPhoto, uv).r; // grade de luminância: linha 0 = topo da foto
       lum = pow(clamp((l - uTone.x) / (uTone.y - uTone.x), 0.0, 1.0), uTone.z);
       float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
       lum *= smoothstep(0.0, 0.09, edge + (hash(cell) - 0.5) * 0.05);
@@ -214,13 +216,22 @@ function makeAtlas(): CanvasTexture {
   return tex;
 }
 
-export async function mountHeroAscii(hero: HTMLElement, mount: HTMLElement, photoSrc: string): Promise<HeroAscii> {
+/**
+ * @param lumaB64 grade de luminância embutida no HTML (a mesma do canvas 2D)
+ * @param t0 instante em que o tempo das cores começou (vem do canvas 2D): as cores seguem sem salto
+ */
+export async function mountHeroAscii(hero: HTMLElement, mount: HTMLElement, lumaB64: string, t0: number): Promise<HeroAscii> {
   await document.fonts?.load(`500 32px ${FONT}`).catch(() => undefined);
 
-  const photo: Texture = await new TextureLoader().loadAsync(photoSrc);
-  photo.colorSpace = NoColorSpace; // luminância crua, igual à do fallback gerado no build
+  const luma = decodeLuma(lumaB64);
+  const rgba = new Uint8Array(LUMA_SIZE * LUMA_SIZE * 4);
+  for (let i = 0; i < luma.length; i++) rgba.fill(luma[i], i * 4, i * 4 + 4);
+  const photo: Texture = new DataTexture(rgba, LUMA_SIZE, LUMA_SIZE, RGBAFormat);
+  photo.colorSpace = NoColorSpace; // luminância crua, igual à do canvas 2D
   photo.minFilter = LinearFilter;
+  photo.magFilter = LinearFilter;
   photo.generateMipmaps = false;
+  photo.needsUpdate = true;
 
   const renderer = new WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'low-power' });
   renderer.setClearColor(0x07090f, 1);
@@ -244,7 +255,7 @@ export async function mountHeroAscii(hero: HTMLElement, mount: HTMLElement, phot
     uPointer: { value: 0 },
     uVel: { value: 0 },
     uRadius: { value: 140 },
-    uReveal: { value: 0 },
+    uReveal: { value: 1 }, // a entrada é feita pelo canvas 2D; o WebGL já assume com o rosto formado
     uDissolve: { value: 0 },
     uScroll: { value: 0 },
     uTone: { value: new Vector3(TONE.lo, TONE.hi, TONE.gamma) },
@@ -276,25 +287,11 @@ export async function mountHeroAscii(hero: HTMLElement, mount: HTMLElement, phot
     const h = mount.clientHeight || hero.clientHeight;
     renderer.setSize(w, h, false);
     uniforms.uRes.value.set(w, h);
-    const mobile = w < 768;
-    // Célula pequena para o rosto ser legível, com teto de células (desempenho, sobretudo no mobile).
-    const fit = (cw: number, maxCells: number) => {
-      const k = Math.max(1, Math.sqrt((w * h) / (cw * cw * 1.83) / maxCells));
-      uniforms.uCell.value.set(cw * k, cw * 1.83 * k);
-    };
-    if (mobile) {
-      const s = Math.min(w * 1.5, 620);
-      fit(4.2, 12000);
-      uniforms.uFace.value.set(w * 0.5, 64 + s * 0.4);
-      uniforms.uFaceSize.value = s;
-      uniforms.uRadius.value = 96;
-    } else {
-      const s = Math.min(h * 1.12, w * 0.8);
-      fit(5.2, 40000);
-      uniforms.uFace.value.set(w * 0.69, h * 0.53);
-      uniforms.uFaceSize.value = s;
-      uniforms.uRadius.value = 140;
-    }
+    const L = heroLayout(w, h);
+    uniforms.uCell.value.set(L.cellW, L.cellH);
+    uniforms.uFace.value.set(L.faceX, L.faceY);
+    uniforms.uFaceSize.value = L.faceSize;
+    uniforms.uRadius.value = L.radius;
   };
   layout();
   const ro = new ResizeObserver(layout);
@@ -323,10 +320,6 @@ export async function mountHeroAscii(hero: HTMLElement, mount: HTMLElement, phot
   hero.addEventListener('pointermove', onMove, { passive: true });
   hero.addEventListener('pointerleave', onLeave);
 
-  // Loader: uReveal 0 → 1 em 950ms (power3.out), depois dispara a entrada do hero.
-  const revealStart = performance.now();
-  let revealed = false;
-
   let raf = 0;
   let running = false;
   let last = performance.now();
@@ -334,15 +327,8 @@ export async function mountHeroAscii(hero: HTMLElement, mount: HTMLElement, phot
     raf = requestAnimationFrame(tick);
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    uniforms.uTime.value += dt;
+    uniforms.uTime.value = (now - t0) / 1000; // relógio comum com o canvas 2D
     uniforms.uScroll.value += (window.scrollY / window.innerHeight - uniforms.uScroll.value) * 0.08;
-
-    const rt = Math.min(1, (now - revealStart) / 950);
-    uniforms.uReveal.value = 1 - Math.pow(1 - rt, 3);
-    if (rt >= 1 && !revealed) {
-      revealed = true;
-      hero.dispatchEvent(new CustomEvent('hero:revealed'));
-    }
 
     uniforms.uMouse.value.lerp(target, 0.12);
     uniforms.uVel.value *= 0.92;
@@ -387,7 +373,7 @@ export async function mountHeroAscii(hero: HTMLElement, mount: HTMLElement, phot
   motionQuery.addEventListener('change', onMotionChange);
 
   start();
-  hero.classList.add('is-live');
+  renderer.render(scene, camera);
 
   const api: HeroAscii = {
     setDissolve: (v) => {
