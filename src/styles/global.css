@@ -153,7 +153,21 @@ h1, h2, h3, h4, p, figure, blockquote, ul, ol { margin: 0; }
 }
 .fx-edge__row--top { top: -5px; }
 .fx-edge__row--bottom { bottom: -5px; }
-.fx-on .fx-edge { opacity: 0.9; }
+.fx-on .fx-edge { opacity: 0.9; animation: fx-palette 2.4s linear infinite; }
+/* A borda de caracteres percorre a paleta do site */
+@keyframes fx-palette {
+  0%, 100% { color: #7baee8; }
+  20% { color: #f4f7fc; }
+  40% { color: #f5a25d; }
+  60% { color: #f06b2e; }
+  80% { color: #74ad92; }
+}
+.btn--primary.fx-on .fx-edge { animation: none; }
+/* Cards: entrada em sequência; no hover/foco a capa ASCII acende */
+.card.fx-enter { opacity: 0; transform: translateY(14px); }
+.card { transition: opacity 520ms var(--ease-out), transform 520ms var(--ease-out), border-color var(--dur-fast) ease, background-color var(--dur-fast) ease; }
+.card .card__cover pre { transition: filter 400ms ease; }
+.card.fx-on .card__cover pre { filter: brightness(1.35) saturate(1.3); }
 .fx-glitch { animation: fx-rgb 280ms steps(3, end) 1; }
 @keyframes fx-rgb {
   0% { text-shadow: -2px 0 rgb(76 201 255 / 0.75), 2px 0 rgb(240 107 46 / 0.75); transform: translateX(0.5px); }

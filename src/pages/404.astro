@@ -40,8 +40,6 @@ const strings = {
       document.querySelectorAll('[data-lang-link]').forEach((a) => {
         a.setAttribute('aria-current', a.dataset.langLink === 'en' ? 'true' : 'false');
       });
-      const brand = document.querySelector('.brand');
-      if (brand) brand.setAttribute('href', '/en/');
     }
   </script>
 </Base>

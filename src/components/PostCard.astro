@@ -27,7 +27,7 @@ const cover = lightField(60, 20, [{ cx: 0.55, cy: 0.5, rx: 0.5, ry: 0.55, power:
     border-radius: var(--radius-lg);
     border: 1px solid var(--border-subtle);
     background: var(--bg-surface);
-    transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+    transition: opacity 520ms var(--ease-out), transform 520ms var(--ease-out), border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
   }
   .card:hover, .card:focus-within { border-color: var(--border-strong); background: var(--bg-elevated); }
   .card__cover { height: 196px; overflow: hidden; border-radius: var(--radius-md); background: var(--bg-ascii); }
