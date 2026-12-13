@@ -1,0 +1,132 @@
+---
+title: 'Construindo um design system com IA enquanto o produto é desenvolvido'
+description: 'Produto e design system evoluindo juntos: componentes que nascem de telas reais, uma migração de tokens no meio do caminho e agentes de IA desenhando, implementando e conferindo — com regras claras e um humano validando.'
+date: 2026-12-12
+category: design
+readingTime: 7
+---
+
+Existe um jeito "clássico" de fazer design system: primeiro se constrói a biblioteca, depois o produto passa a usá-la. Na prática, quase nunca é assim. O produto não espera. As telas precisam sair, e o design system cresce junto, puxado pelas necessidades reais.
+
+Na Blip, trabalho exatamente nesse cenário: o produto e o design system evoluem ao mesmo tempo. Neste texto conto como usamos IA nesse processo — o que ela acelera, onde ela precisa de regras e onde o humano continua indispensável. Os exemplos são reais, com os detalhes internos generalizados.
+
+## O contexto: dois sistemas e uma migração
+
+O ponto de partida não era uma folha em branco. Havia um design system legado, com componentes `bds-*`, e um novo, com componentes `uai-*` e **tokens semânticos** (`--uai-*`). O Blip DS é público (blip-ds), e a migração do antigo para o novo acontece enquanto o produto continua sendo construído.
+
+Uma migração assim tem um risco óbvio: o produto continuar crescendo em cima do sistema antigo, ou pior, em cima de nenhum sistema — com componentes feitos à mão em cada tela. Para evitar isso, duas coisas foram decisivas:
+
+- **Os componentes antigos são marcados como deprecated.** Quem for usar sabe que existe um caminho novo.
+- **Toda tela nova usa o sistema novo.** A migração avança porque o trabalho do dia a dia empurra nessa direção.
+
+## As regras que valem para pessoas e para agentes
+
+Quando agentes de IA participam da construção, as regras precisam ser explícitas. O que é "óbvio" para quem conhece o projeto não é óbvio para um agente. As nossas:
+
+1. **Sempre componentes do design system e tokens.** Nada de valores soltos: cores, sombras e raios vêm sempre de tokens.
+2. **Se faltar um token, avise em vez de inventar.** Um agente que "inventa" um `#3b82f6` para resolver a tela cria uma dívida silenciosa. Melhor parar e sinalizar.
+3. **Componente novo nunca vai direto numa tela.** Primeiro, verificar se ele já existe — no Figma e no design system.
+4. **Se não existir, ele é criado no design system**, e só depois usado na tela.
+
+A regra 3 é a mais importante. É ela que impede que cada tela tenha a sua própria versão de um mesmo componente.
+
+```text
+  necessidade numa tela
+          │
+          ▼
+  já existe no DS (Figma ou código)? ── sim ──► usa o componente + tokens
+          │
+          não
+          │
+          ▼
+  cria no DS primeiro ──► valida ──► publica ──► usa na tela
+```
+
+## O processo de um componente novo, com IA
+
+Quando a tela precisa de algo que não existe, o componente passa por um fluxo com papéis bem definidos — alguns de agentes, outros humanos.
+
+**1. O agente de design desenha no Figma, um componente por vez.** Ele segue o padrão das outras páginas do design system: variantes, guia de uso, tokens e **slots**, para que ninguém precise fazer detach do componente para adaptá-lo.
+
+**2. O humano valida no Figma.** É o primeiro ponto de decisão. O componente faz sentido? Está no padrão? Atende o caso real que o originou e é genérico o bastante para outros?
+
+**3. O agente engenheiro implementa 1:1 no design system.** Com testes, Storybook e acessibilidade. "1:1" quer dizer que o código reproduz o que foi aprovado no Figma, não uma interpretação livre.
+
+**4. Um revisor e o QA validam.** O revisor olha o código; o QA olha o comportamento.
+
+**5. O agente de design compara o código com o Figma.** Qualquer divergência é corrigida — dos dois lados. Às vezes o código está errado; às vezes é o Figma que precisa ser ajustado porque a implementação revelou um caso que o desenho não previa.
+
+Esse último passo é o que fecha o ciclo. Sem ele, Figma e código começam a se distanciar na primeira entrega.
+
+## Exemplo 1: um item de menu lateral que virou componente
+
+Uma tela do produto precisava de um menu lateral em árvore (nav tree), com itens que abrem e fecham. A primeira tentação seria resolver isso dentro da própria tela. Pela regra 3, o caminho foi outro: o item de menu virou um **componente agnóstico do design system**, que qualquer outra tela pode usar.
+
+O componente ganhou:
+
+- os **estados** do item, desenhados e implementados como variantes;
+- **linha guia**, que mostra a hierarquia dos itens;
+- **animação de abrir e fechar** usando os **tokens de motion** do sistema, e não durações soltas;
+- suporte a **reduced motion**, para quem prefere menos movimento;
+- **peso de fonte por estado**, para reforçar a hierarquia visual.
+
+O que mais me marcou nesse caso foi a paridade entre Figma e código. Ela não saiu certa na primeira rodada. Foram várias rodadas de comparação, ajustando detalhes dos dois lados, até que o componente desenhado e o componente implementado fossem, de fato, o mesmo componente.
+
+## Exemplo 2: componentes que existiam no código, mas não no Figma
+
+O caminho inverso também acontece. Alguns componentes — um **paper** e um **dropdown** — já existiam no código, mas não estavam na biblioteca do Figma. Para o design system ser uma fonte confiável, eles foram **publicados na biblioteca de design**.
+
+Isso parece pequeno, mas resolve um problema real: se o designer não encontra o componente no Figma, ele desenha um novo. E aí o ciclo de "componente feito à mão" recomeça.
+
+## Checklist de um componente novo
+
+Juntando as regras e o processo, um componente novo só está pronto quando:
+
+- [ ] existe uma necessidade real numa tela, e ele não existia no Figma nem no design system;
+- [ ] foi desenhado no Figma seguindo o padrão das outras páginas: variantes, guia de uso, tokens e slots;
+- [ ] um humano validou no Figma;
+- [ ] foi implementado 1:1 no design system, com testes, Storybook e acessibilidade;
+- [ ] usa só tokens (nenhum valor solto) — e, se faltou algum, isso foi sinalizado;
+- [ ] passou pela revisão de código e pelo QA;
+- [ ] Figma e código foram comparados, e as divergências corrigidas dos dois lados;
+- [ ] só então foi usado na tela que o originou.
+
+Parece muito para um componente. Mas cada item existe porque, sem ele, algo deu errado em algum momento: uma cor solta, um componente duplicado, um detach no Figma, uma tela que não batia com o desenho.
+
+## Onde a IA ajuda de verdade
+
+Trabalhando nesse modelo, ficou claro onde a IA acelera mais:
+
+- **Volume e consistência.** Um agente de design segue o padrão das páginas existentes do design system com disciplina: as mesmas seções, a mesma organização de variantes, o mesmo guia de uso.
+- **Implementação fiel.** Com o componente aprovado no Figma, o agente engenheiro tem uma especificação clara. Testes, Storybook e acessibilidade entram como parte do pronto, não como etapa opcional.
+- **Comparação incansável.** Conferir Figma contra código, rodada após rodada, é o tipo de tarefa que pessoas fazem com pressa. Agentes não se cansam disso.
+- **Auditoria.** Procurar telas com componentes feitos à mão, valores soltos e tokens faltando é um trabalho de varredura em que a IA é muito boa.
+
+## Onde o humano continua indispensável
+
+E ficou igualmente claro onde a IA **não** substitui ninguém:
+
+- **Definir as regras.** "Nada de valores soltos", "se faltar token, avise", "componente novo primeiro no DS" — essas regras são decisões de pessoas, e são elas que tornam o trabalho dos agentes confiável.
+- **Validar no Figma.** Decidir se um componente é genérico o bastante, se o nome faz sentido e se ele resolve o problema certo é julgamento de design.
+- **Decidir o que entra.** Merge, publicação e o que vai para produção continuam sendo decisões humanas.
+
+## Lições
+
+**A IA acelera, mas o humano define as regras e valida.** Sem regras explícitas, os agentes produzem rápido — e produzem inconsistência rápido.
+
+**Figma e código como fonte única que precisa bater.** Não existe "o Figma está desatualizado, mas o código está certo". Se os dois divergem, um deles precisa ser corrigido, e a comparação faz parte do processo, não de uma auditoria eventual.
+
+**Audite as telas atrás de componentes feitos à mão.** Eles são o sintoma de que alguém não encontrou (ou não procurou) o componente no design system. Cada um encontrado é uma oportunidade: usar o que existe ou criar o que falta.
+
+## Para aplicar no seu time
+
+Se você quer começar a usar IA no seu design system, um caminho prático:
+
+1. **Escreva as regras** num lugar que pessoas e agentes leiam: tokens sempre, nada de valores soltos, avisar quando faltar token, componente novo primeiro no DS.
+2. **Padronize as páginas do design system no Figma** (variantes, guia de uso, tokens, slots). Quanto mais consistente o padrão, melhor o agente de design o segue.
+3. **Separe papéis:** quem desenha, quem implementa, quem revisa e quem compara.
+4. **Coloque um ponto de validação humana no Figma**, antes de qualquer código.
+5. **Faça da comparação Figma × código uma etapa obrigatória** do pronto.
+6. **Rode auditorias periódicas** atrás de componentes feitos à mão e tokens faltando.
+
+O design system não precisa estar pronto para o produto começar. Ele precisa de regras claras para crescer junto com o produto — e a IA, com essas regras, ajuda a manter os dois no mesmo passo.
