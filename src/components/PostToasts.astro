@@ -30,18 +30,14 @@ const t = useTranslations(lang);
               <span class="toast__body">
               <span class="toast__meta">
                 <span class="toast__cat" style={`--cat: ${cat.color}`}>
-                  <span class="toast__dot" aria-hidden="true"></span>
                   {cat[lang]}
                   {post.data.example && <span class="toast__example">· {t('post.example')}</span>}
                 </span>
                 <span class="toast__date">
-                  <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date, lang)}</time> · {post.data.readingTime} min
+                  <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date, lang)}</time>
                 </span>
               </span>
-              <span class="toast__title-row">
-                <span class="toast__title">{post.data.title}</span>
-                <span class="toast__arrow" aria-hidden="true">↗</span>
-              </span>
+              <span class="toast__title">{post.data.title}</span>
               </span>
             </a>
           </li>
@@ -63,34 +59,26 @@ const t = useTranslations(lang);
   .toasts__all:hover { text-decoration: underline; text-underline-offset: 3px; }
   .toasts__list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 
+  /* Limpo: capa, categoria, título e data, com respiro. Sem borda nem brilho; o hover só clareia o fundo. */
   .toast {
-    display: flex; flex-direction: column; gap: 6px;
-    padding: 12px 16px;
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 16px 18px;
     border-radius: var(--radius-md);
-    border: 1px solid var(--toast-border);
     background: var(--toast-bg);
     backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
-    transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+    transition: background-color var(--dur-fast) ease;
   }
-  .toast:hover, .toast:focus-visible {
-    background: var(--toast-bg-hover);
-    border-color: var(--toast-border-hover);
-    box-shadow: 0 0 9px #4cc9ff40;
-  }
+  .toast:hover, .toast:focus-visible { background: var(--toast-bg-hover); }
   .toast:focus-visible { outline: 2px solid var(--accent-sky); outline-offset: 2px; }
-  .toast--thumb { flex-direction: row; align-items: center; gap: 12px; padding-left: 10px; }
-  .toast__body { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
-  .toast__thumb { flex: none; width: 76px; height: 48px; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border-subtle); background: var(--bg-void); }
+  .toast--thumb { flex-direction: row; align-items: center; gap: 16px; padding-left: 12px; }
+  .toast__body { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+  .toast__thumb { flex: none; width: 76px; height: 48px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-void); }
   .toast__thumb :global(img) { display: block; width: 100%; height: 100%; object-fit: cover; }
   .toast__meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .toast__cat { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-weight: 500; font-size: 10px; line-height: 13px; letter-spacing: 0.08em; color: var(--cat); }
-  .toast__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cat); }
   .toast__example { color: var(--toast-sub); }
   .toast__date { font-family: var(--font-mono); font-size: 10px; line-height: 13px; color: var(--toast-meta); white-space: nowrap; }
-  .toast__title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .toast__title { font-weight: 500; font-size: 13.5px; line-height: 19px; color: var(--text-bright); }
-  .toast__arrow { font-family: var(--font-mono); font-weight: 500; font-size: 13px; color: var(--toast-sub); transition: color var(--dur-fast) ease, transform var(--dur-fast) ease; }
-  .toast:hover .toast__arrow, .toast:focus-visible .toast__arrow { color: var(--neon-cyan); transform: translate(2px, -2px); }
   .toast--empty { color: var(--toast-sub); font-size: 13px; line-height: 20px; }
 
   @media (max-width: 767px) {
