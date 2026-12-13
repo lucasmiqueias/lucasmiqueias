@@ -72,7 +72,9 @@ const ogImage = new URL(og.src, Astro.site).toString();
     <slot />
     <script>
       import { initLangMotion } from '../scripts/lang-motion';
+      import { initFx } from '../scripts/fx';
       initLangMotion();
+      initFx();
     </script>
   </body>
 </html>

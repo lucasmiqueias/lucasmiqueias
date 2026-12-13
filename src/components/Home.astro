@@ -26,7 +26,7 @@ const t = useTranslations(lang);
 >
   <!-- Link direto para um post: o fundo já nasce inert (teclado/leitor de tela vão direto ao artigo, mesmo sem JS). -->
   <div class="page" data-page inert={post ? true : undefined}>
-    <Header lang={lang} />
+    <Header lang={lang} overlay />
     <main id="conteudo">
       <Hero lang={lang} posts={posts.slice(0, 3)} />
       <About lang={lang} />

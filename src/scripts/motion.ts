@@ -118,7 +118,7 @@ function footer() {
   const field = el?.querySelector<HTMLElement>('.ascii-field--footer pre');
   if (!el || !field) return;
   gsap.fromTo(field, { y: 48, opacity: 0.35 }, {
-    y: 0, opacity: 0.85, ease: 'none',
+    y: 0, opacity: 0.72, ease: 'none',
     scrollTrigger: { trigger: el, start: 'top bottom', end: 'bottom bottom', scrub: 0.7 },
   });
 }

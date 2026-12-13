@@ -47,6 +47,9 @@
   --prism-gradient: linear-gradient(90deg, #2b6bff 0%, #4cc9ff 30%, #f4f7ff 56%, #ffb84d 76%, #ff7e2e 90%, #4cf2cc 100%);
   --prism-gradient-soft: linear-gradient(126deg, rgb(27 82 216 / 0.92) 0%, rgb(94 167 255 / 0.92) 18%, rgb(244 247 255 / 0.92) 37%, rgb(246 185 94 / 0.92) 54%, rgb(217 118 44 / 0.92) 66%, rgb(110 222 196 / 0.92) 77%);
 
+  /* Gradiente cíclico (começa e termina em cobalt) para os campos ASCII em movimento */
+  --prism-flow: linear-gradient(115deg, #2b6bff 0%, #7baee8 17%, #f4f7fc 33%, #f5a25d 50%, #f06b2e 67%, #74ad92 83%, #2b6bff 100%);
+
   /* Tipografia · famílias */
   --font-sans: 'Geist Variable', 'Geist', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SFMono-Regular', monospace;
