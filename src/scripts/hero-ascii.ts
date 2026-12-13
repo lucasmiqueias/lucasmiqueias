@@ -16,14 +16,17 @@ import {
   PlaneGeometry,
   Scene,
   ShaderMaterial,
-  SRGBColorSpace,
+  NoColorSpace,
+  LinearMipmapLinearFilter,
   Texture,
   TextureLoader,
   Vector2,
+  Vector3,
   WebGLRenderer,
 } from 'three';
+import { PORTRAIT_RAMP, TONE } from '../lib/portrait-tone';
 
-const RAMP = ' .:-=+*#%@';
+const RAMP = PORTRAIT_RAMP;
 const EXTRA = '01<>/\\|+*#%@:=';
 const GLYPHS = RAMP + EXTRA;
 const FONT = '"Geist Mono Variable", "Geist Mono", ui-monospace, monospace';
@@ -57,9 +60,29 @@ const fragmentShader = /* glsl */ `
   uniform float uRadius;    // raio de influência
   uniform float uReveal;    // loader 0..1
   uniform float uDissolve;  // scroll 0..1
+  uniform float uScroll;    // scrollY / altura da viewport
+  uniform vec3 uTone;       // janela lo, hi e gamma da luminância (portrait-tone.ts)
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
   float hash1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
+
+  // Paleta do site em ciclo fechado: cobalt → sky → glow-white → amber → solar → prism-mint → cobalt.
+  vec3 palette(float t) {
+    t = fract(t) * 6.0;
+    vec3 cobalt = vec3(0.169, 0.420, 1.0);  // #2b6bff
+    vec3 sky    = vec3(0.482, 0.682, 0.910); // #7baee8
+    vec3 glow   = vec3(0.957, 0.969, 0.988); // #f4f7fc
+    vec3 amber  = vec3(0.961, 0.635, 0.365); // #f5a25d
+    vec3 solar  = vec3(0.941, 0.420, 0.180); // #f06b2e
+    vec3 mint   = vec3(0.455, 0.678, 0.573); // #74ad92
+    float f = smoothstep(0.0, 1.0, fract(t));
+    if (t < 1.0) return mix(cobalt, sky, f);
+    if (t < 2.0) return mix(sky, glow, f);
+    if (t < 3.0) return mix(glow, amber, f);
+    if (t < 4.0) return mix(amber, solar, f);
+    if (t < 5.0) return mix(solar, mint, f);
+    return mix(mint, cobalt, f);
+  }
 
   vec3 prism(float x) {
     vec3 c0 = vec3(0.169, 0.420, 1.0);    // #2b6bff
@@ -99,7 +122,7 @@ const fragmentShader = /* glsl */ `
     float lum = 0.0;
     if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
       float l = dot(texture2D(uPhoto, vec2(uv.x, 1.0 - uv.y)).rgb, vec3(0.299, 0.587, 0.114));
-      lum = clamp((pow(l, 0.6) - 0.2) * 1.8, 0.0, 1.0);
+      lum = pow(clamp((l - uTone.x) / (uTone.y - uTone.x), 0.0, 1.0), uTone.z);
       float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
       lum *= smoothstep(0.0, 0.09, edge + (hash(cell) - 0.5) * 0.05);
     }
@@ -123,15 +146,16 @@ const fragmentShader = /* glsl */ `
 
     // Campo de luz ambiente (halo de '.:-' ao redor do retrato, como no Figma)
     vec2 ad = (cc - uFace - vec2(0.14, 0.04) * uFaceSize) / (vec2(0.5, 0.42) * uFaceSize);
-    float amb = 0.2 * exp(-dot(ad, ad) * 1.6) + (hash(cell + 9.1) - 0.5) * 0.06;
-    amb *= step(0.62, hash(cell + 4.2)); // granulado
+    float amb = 0.07 * exp(-dot(ad, ad) * 1.6) + (hash(cell + 9.1) - 0.5) * 0.03;
+    amb *= step(0.7, hash(cell + 4.2)); // granulado
 
     float b = max(max(lum, amb) * reveal, rain * (0.35 + 0.5 * lum)) + idle;
     b *= 1.0 - uDissolve * 0.85;
     bright = b;
 
-    float idx = floor(b * (uRamp - 1.0) + 0.25);
-    idx = min(uRamp - 1.0, idx + floor(2.0 * g + 0.5) * step(0.05, b)); // shift de 2 níveis
+    float idx = floor(b * (uRamp - 1.0) + 0.5);
+    // shift no charset perto do cursor (≈2 níveis da rampa antiga de 10 → 14 dos 70 atuais)
+    idx = min(uRamp - 1.0, idx + floor(g * uRamp * 0.2) * step(0.05, b));
     // glifos de chuva e troca aleatória perto do cursor
     float swap = step(hash(cell + floor(uTime * 12.0)), g * 0.45) + step(0.5, rain) * step(lum, 0.08) * step(0.6, hash(cell + floor(uTime * 8.0)));
     if (swap > 0.0 && b > 0.04) idx = uRamp + floor(hash(cell + floor(uTime * 15.0)) * (uGlyphs - uRamp));
@@ -150,9 +174,14 @@ const fragmentShader = /* glsl */ `
     float inkSky = split > 0.05 ? glyphInk(p + vec2(split, 0.0), bR) : 0.0;   // canal deslocado -3px
     float inkSolar = split > 0.05 ? glyphInk(p - vec2(split, 0.0), bB) : 0.0; // canal deslocado +3px
 
-    vec3 base = prism(clamp(p.x / uRes.x, 0.0, 1.0));
+    // Cor em movimento: a paleta desliza em diagonal, com ondas lentas; o cursor e o scroll empurram a fase.
+    vec2 n = p / uRes;
+    float wave = 0.07 * sin(n.y * 7.0 + uTime * 0.35) + 0.05 * sin(n.x * 5.0 - uTime * 0.22);
+    float phase = n.x * 0.55 + n.y * 0.22 + wave + uTime * 0.025 + uScroll * 0.35 + g * 0.18;
+    // cores escuras (cobalt) clareiam com o brilho da célula: o rosto continua legível em qualquer fase
+    vec3 base = mix(palette(phase), vec3(1.0), b * 0.28);
     vec3 col = vec3(0.027, 0.035, 0.059); // #07090f
-    col += base * ink * (0.7 + 0.5 * b);
+    col += base * ink * (0.3 + 1.0 * b);
     col += vec3(0.298, 0.788, 1.0) * inkSky * 0.55;
     col += vec3(0.941, 0.420, 0.180) * inkSolar * 0.55;
     // bloom barato: halo da célula
@@ -164,8 +193,8 @@ const fragmentShader = /* glsl */ `
 `;
 
 function makeAtlas(): CanvasTexture {
-  const cw = 48;
-  const ch = 90;
+  const cw = 32;
+  const ch = 60;
   const canvas = document.createElement('canvas');
   canvas.width = cw * GLYPHS.length;
   canvas.height = ch;
@@ -173,14 +202,15 @@ function makeAtlas(): CanvasTexture {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = '#fff';
-  ctx.font = `500 76px ${FONT}`;
+  ctx.font = `500 50px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  [...GLYPHS].forEach((g, i) => ctx.fillText(g, i * cw + cw / 2, ch / 2 + 4));
+  [...GLYPHS].forEach((g, i) => ctx.fillText(g, i * cw + cw / 2, ch / 2 + 3));
   const tex = new CanvasTexture(canvas);
-  tex.minFilter = LinearFilter;
+  // células pequenas: mipmaps evitam cintilação dos glifos
+  tex.minFilter = LinearMipmapLinearFilter;
   tex.magFilter = LinearFilter;
-  tex.generateMipmaps = false;
+  tex.generateMipmaps = true;
   return tex;
 }
 
@@ -188,7 +218,7 @@ export async function mountHeroAscii(hero: HTMLElement, mount: HTMLElement, phot
   await document.fonts?.load(`500 32px ${FONT}`).catch(() => undefined);
 
   const photo: Texture = await new TextureLoader().loadAsync(photoSrc);
-  photo.colorSpace = SRGBColorSpace;
+  photo.colorSpace = NoColorSpace; // luminância crua, igual à do fallback gerado no build
   photo.minFilter = LinearFilter;
   photo.generateMipmaps = false;
 
@@ -216,6 +246,8 @@ export async function mountHeroAscii(hero: HTMLElement, mount: HTMLElement, phot
     uRadius: { value: 140 },
     uReveal: { value: 0 },
     uDissolve: { value: 0 },
+    uScroll: { value: 0 },
+    uTone: { value: new Vector3(TONE.lo, TONE.hi, TONE.gamma) },
   };
 
   const scene = new Scene();
@@ -245,15 +277,20 @@ export async function mountHeroAscii(hero: HTMLElement, mount: HTMLElement, phot
     renderer.setSize(w, h, false);
     uniforms.uRes.value.set(w, h);
     const mobile = w < 768;
+    // Célula pequena para o rosto ser legível, com teto de células (desempenho, sobretudo no mobile).
+    const fit = (cw: number, maxCells: number) => {
+      const k = Math.max(1, Math.sqrt((w * h) / (cw * cw * 1.83) / maxCells));
+      uniforms.uCell.value.set(cw * k, cw * 1.83 * k);
+    };
     if (mobile) {
-      const s = Math.min(w * 1.3, 540);
-      uniforms.uCell.value.set(5.2, 9.5);
-      uniforms.uFace.value.set(w * 0.5, s * 0.44);
+      const s = Math.min(w * 1.5, 620);
+      fit(4.2, 12000);
+      uniforms.uFace.value.set(w * 0.5, 64 + s * 0.4);
       uniforms.uFaceSize.value = s;
       uniforms.uRadius.value = 96;
     } else {
       const s = Math.min(h * 1.12, w * 0.8);
-      uniforms.uCell.value.set(8.8, 16.5);
+      fit(5.2, 40000);
       uniforms.uFace.value.set(w * 0.69, h * 0.53);
       uniforms.uFaceSize.value = s;
       uniforms.uRadius.value = 140;
@@ -298,6 +335,7 @@ export async function mountHeroAscii(hero: HTMLElement, mount: HTMLElement, phot
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     uniforms.uTime.value += dt;
+    uniforms.uScroll.value += (window.scrollY / window.innerHeight - uniforms.uScroll.value) * 0.08;
 
     const rt = Math.min(1, (now - revealStart) / 950);
     uniforms.uReveal.value = 1 - Math.pow(1 - rt, 3);

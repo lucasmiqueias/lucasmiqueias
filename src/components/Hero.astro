@@ -3,7 +3,6 @@ import PostToasts from './PostToasts.astro';
 import { portraitAscii } from '../lib/portrait';
 import { useTranslations, type Lang } from '../i18n/ui';
 import type { Post } from '../lib/posts';
-import photo from '../assets/foto.png';
 interface Props { lang: Lang; posts: Post[] }
 const { lang, posts } = Astro.props;
 const t = useTranslations(lang);
@@ -12,9 +11,9 @@ const ascii = await portraitAscii();
 <section class="hero" aria-labelledby="hero-title" data-hero>
   <div class="hero__bg" aria-hidden="true">
     <!-- Fallback estático: retrato ASCII gerado no build (sem WebGL ou com reduced-motion). -->
-    <pre class="hero__ascii" data-hero-static>{ascii}</pre>
+    <pre class="hero__ascii ascii-flow" data-hero-static>{ascii}</pre>
     <!-- Ilha three.js: o canvas só é criado se houver WebGL e movimento permitido. -->
-    <div class="hero__canvas" data-hero-canvas data-photo={photo.src}></div>
+    <div class="hero__canvas" data-hero-canvas data-photo="/portrait-luma.png"></div>
     <div class="hero__scanlines"></div>
     <div class="hero__vignette"></div>
   </div>
@@ -40,13 +39,13 @@ const ascii = await portraitAscii();
 </script>
 
 <style>
-  .hero { position: relative; min-height: 820px; height: calc(100svh - 80px); max-height: 1080px; overflow: clip; background: var(--bg-void); }
+  .hero { position: relative; min-height: 900px; height: 100svh; max-height: 1160px; overflow: clip; background: var(--bg-void); }
   .hero__bg { position: absolute; inset: 0; overflow: hidden; background: var(--bg-ascii); }
   .hero__ascii {
-    --face-x: 66%;
-    position: absolute; top: 4px; left: var(--face-x); transform: translateX(-66%);
+    --face-x: 69%;
+    position: absolute; top: 4px; left: var(--face-x); transform: translateX(-68%);
     margin: 0;
-    font-family: var(--font-mono); font-weight: 500; font-size: 14px; line-height: 16.5px; letter-spacing: 0.4px;
+    font-family: var(--font-mono); font-weight: 500; font-size: 9px; line-height: 10.5px; letter-spacing: 0;
     white-space: pre; user-select: none;
     color: transparent; background-image: var(--prism-gradient);
     background-clip: text; -webkit-background-clip: text;
@@ -63,12 +62,15 @@ const ascii = await portraitAscii();
   }
   .hero__vignette {
     position: absolute; inset: 0; pointer-events: none;
-    background: linear-gradient(90deg, rgb(7 9 15 / 0.94) 0%, rgb(7 9 15 / 0.8) 36%, rgb(7 9 15 / 0.22) 56%, rgb(7 9 15 / 0) 72%);
+    background:
+      /* scrim do topo: o header é transparente e precisa de contraste AA */
+      linear-gradient(180deg, rgb(7 9 15 / 0.88) 0, rgb(7 9 15 / 0.55) 64px, rgb(7 9 15 / 0) 130px),
+      linear-gradient(90deg, rgb(7 9 15 / 0.94) 0%, rgb(7 9 15 / 0.8) 36%, rgb(7 9 15 / 0.22) 56%, rgb(7 9 15 / 0) 72%);
   }
 
   .hero__inner { position: relative; height: 100%; pointer-events: none; }
   .hero__inner :is(a, button, h1, p) { pointer-events: auto; }
-  .hero__copy { position: absolute; left: var(--gutter); top: 27%; width: min(660px, calc(100% - 2 * var(--gutter))); display: flex; flex-direction: column; align-items: flex-start; gap: 32px; }
+  .hero__copy { position: absolute; left: var(--gutter); top: calc(80px + (100% - 80px) * 0.27); width: min(660px, calc(100% - 2 * var(--gutter))); display: flex; flex-direction: column; align-items: flex-start; gap: 32px; }
   .hero__signature {
     font-family: var(--font-mono); font-weight: 500; font-size: 12px; line-height: 18px; letter-spacing: 0.1em;
     color: var(--neon-cyan); white-space: pre;
@@ -95,9 +97,9 @@ const ascii = await portraitAscii();
 
   @media (max-width: 767px) {
     .hero { height: auto; min-height: 0; max-height: none; }
-    .hero__ascii { --face-x: 50%; font-size: 7.5px; line-height: 9px; letter-spacing: 0.2px; top: 0; }
-    .hero__vignette { background: linear-gradient(180deg, rgb(7 9 15 / 0) 0%, rgb(7 9 15 / 0.2) 28%, rgb(7 9 15 / 0.82) 42%, rgb(7 9 15 / 0.94) 100%); }
-    .hero__inner { display: flex; flex-direction: column; gap: 22px; padding-top: 290px; padding-bottom: 40px; }
+    .hero__ascii { --face-x: 50%; font-size: 5px; line-height: 6px; top: 0; }
+    .hero__vignette { background: linear-gradient(180deg, rgb(7 9 15 / 0.85) 0, rgb(7 9 15 / 0) 72px, rgb(7 9 15 / 0) 42%, rgb(7 9 15 / 0.82) 52%, rgb(7 9 15 / 0.94) 100%); }
+    .hero__inner { display: flex; flex-direction: column; gap: 22px; padding-top: 380px; padding-bottom: 40px; }
     .hero__copy { position: static; width: 100%; gap: 22px; }
     .hero__signature { font-size: 11px; letter-spacing: 0.06em; }
     .hero__toasts { position: static; }
