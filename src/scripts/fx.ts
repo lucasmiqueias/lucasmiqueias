@@ -8,7 +8,7 @@
  * O texto real nunca muda: cada letra fica transparente e o glifo é desenhado por cima (.scr),
  * então leitores de tela e o layout não são afetados.
  */
-const SEL = '.btn, .toast';
+const SEL = '.btn, .toast, .card';
 const GLYPHS = '·:+*#%@<>/|=';
 const EDGE = ' ·.:-=+*#%@';
 const pick = (s = GLYPHS) => s[(Math.random() * s.length) | 0];
@@ -48,7 +48,11 @@ function wrapChars(root: HTMLElement): HTMLElement[] {
 function setup(el: HTMLElement): Fx {
   let fx = state.get(el);
   if (fx) return fx;
-  const label = el.classList.contains('toast') ? el.querySelector<HTMLElement>('.toast__title') ?? el : el;
+  const label = el.classList.contains('toast')
+    ? el.querySelector<HTMLElement>('.toast__title') ?? el
+    : el.classList.contains('card')
+      ? el.querySelector<HTMLElement>('.card__title a') ?? el
+      : el;
   const edge = document.createElement('span');
   edge.className = 'fx-edge';
   edge.setAttribute('aria-hidden', 'true');
@@ -118,7 +122,7 @@ function play(el: HTMLElement) {
 function stop(el: HTMLElement) {
   const fx = state.get(el);
   if (!fx) return;
-  if (el.matches(':hover') || el.matches(':focus-visible')) return;
+  if (el.matches(':hover') || el.matches(':focus-visible') || !!el.querySelector(':focus-visible')) return;
   window.clearInterval(fx.timer);
   el.classList.remove('fx-on');
 }
@@ -147,7 +151,7 @@ export function initFx() {
   });
   document.addEventListener('focusin', (e) => {
     const el = target(e);
-    if (el && enabled() && el.matches(':focus-visible')) play(el);
+    if (el && enabled() && (e.target as Element).matches(':focus-visible')) play(el);
   });
   document.addEventListener('focusout', (e) => {
     const el = target(e);
@@ -163,18 +167,32 @@ export function initFx() {
     }
   });
 
-  // Entrada: decode quando aparece (no hero, depois da intro).
+  // Entrada: decode quando aparece (no hero, depois da intro). Cards entram em sequência (stagger).
+  const cards = [...document.querySelectorAll<HTMLElement>('.card')];
+  cards.forEach((c) => c.classList.add('fx-enter'));
+  let batch = 0;
+  let batchTimer = 0;
   const io = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
         io.unobserve(entry.target);
         const el = entry.target as HTMLElement;
+        if (el.classList.contains('fx-enter')) {
+          const delay = batch++ * 90;
+          window.clearTimeout(batchTimer);
+          batchTimer = window.setTimeout(() => (batch = 0), 400);
+          window.setTimeout(() => {
+            el.classList.remove('fx-enter');
+            if (enabled()) decode(setup(el), 480);
+          }, delay);
+          continue;
+        }
         const delay = el.closest('[data-hero]') ? 1500 : 0;
         window.setTimeout(() => enabled() && decode(setup(el), 420), delay);
       }
     },
-    { rootMargin: '0px 0px -10% 0px' },
+    { rootMargin: '0px 0px -8% 0px' },
   );
   document.querySelectorAll<HTMLElement>(SEL).forEach((el) => io.observe(el));
 }
