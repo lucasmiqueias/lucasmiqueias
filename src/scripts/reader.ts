@@ -24,14 +24,24 @@ export function initReader() {
   let opener: HTMLElement | null = null;
   let pushed = false;
   let cleanup: (() => void) | null = null;
+  // Busca em andamento: cada open() cancela a anterior; respostas obsoletas são descartadas.
+  let pending: AbortController | null = null;
+  let seq = 0;
+  const cancelPending = () => {
+    pending?.abort();
+    pending = null;
+    seq++;
+  };
 
-  const background = () => [...document.body.children].filter((el) => el !== root && el.tagName !== 'SCRIPT') as HTMLElement[];
+  const background = () =>
+    [...document.body.children].filter((el) => el !== root && el.tagName !== 'SCRIPT' && !el.matches('[data-skip]')) as HTMLElement[];
 
   function activate(el: HTMLElement, animate = true) {
     cleanup?.();
     current = el;
     document.body.classList.add('is-locked');
     background().forEach((b) => (b.inert = true));
+    document.querySelector('[data-skip]')?.setAttribute('href', '#reader-title');
     if (el.dataset.title) document.title = el.dataset.title;
     cleanup = wire(el);
     el.focus({ preventScroll: true });
@@ -55,19 +65,28 @@ export function initReader() {
     }
     document.body.classList.remove('is-locked');
     background().forEach((b) => (b.inert = false));
+    document.querySelector('[data-skip]')?.setAttribute('href', '#conteudo');
     document.title = homeTitle;
     const target = opener && opener.isConnected ? opener : document.querySelector<HTMLElement>('#hero-title');
     target?.focus({ preventScroll: !!opener });
     opener = null;
     pushed = false;
+    document.dispatchEvent(new CustomEvent('reader:closed'));
   }
 
   async function open(href: string, trigger: HTMLElement | null, { push = true }: Opts = {}) {
+    cancelPending();
+    const ctrl = (pending = new AbortController());
+    const id = seq;
+    const stale = () => id !== seq || ctrl.signal.aborted;
     if (trigger && !current) opener = trigger;
     try {
-      const res = await fetch(href, { headers: { Accept: 'text/html' } });
+      const res = await fetch(href, { headers: { Accept: 'text/html' }, signal: ctrl.signal });
       if (!res.ok) throw new Error(String(res.status));
-      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      const html = await res.text();
+      if (stale()) return; // usuário já voltou/fechou ou abriu outro post
+      pending = null;
+      const doc = new DOMParser().parseFromString(html, 'text/html');
       const next = doc.querySelector<HTMLElement>('[data-reader]');
       if (!next) throw new Error('reader not found');
       const node = document.importNode(next, true);
@@ -85,11 +104,13 @@ export function initReader() {
       activate(node);
       node.scrollTop = 0;
     } catch {
+      if (stale()) return; // cancelada: não navega nem mexe no histórico
       window.location.href = href; // fallback: navegação normal para a rota estática
     }
   }
 
   function close() {
+    cancelPending();
     if (!current) return;
     document.dispatchEvent(new CustomEvent('reader:close', { detail: { el: current } }));
     if (pushed) {
@@ -204,14 +225,22 @@ export function initReader() {
     open(a.pathname, a);
   });
 
+  // Esc durante uma busca ainda sem camada: cancela a abertura.
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && pending && !current) cancelPending();
+  });
+
   window.addEventListener('popstate', (e) => {
     const state = e.state as { reader?: string } | null;
     if (state?.reader) {
       pushed = true;
       open(state.reader, null, { push: false });
-    } else if (current) {
-      pushed = false;
-      teardown();
+    } else {
+      cancelPending();
+      if (current) {
+        pushed = false;
+        teardown();
+      }
     }
   });
 

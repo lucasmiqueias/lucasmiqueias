@@ -317,7 +317,8 @@ export async function mountHeroAscii(hero: HTMLElement, mount: HTMLElement, phot
     renderer.render(scene, camera);
   };
   const start = () => {
-    if (running) return;
+    // Não anima atrás da camada de leitura.
+    if (running || document.body.classList.contains('is-locked')) return;
     running = true;
     last = performance.now();
     raf = requestAnimationFrame(tick);
@@ -337,6 +338,15 @@ export async function mountHeroAscii(hero: HTMLElement, mount: HTMLElement, phot
   io.observe(hero);
   const onVis = () => (document.hidden || !visible ? stop() : start());
   document.addEventListener('visibilitychange', onVis);
+  // Pausa com o leitor aberto; retoma ao fechar.
+  const onReaderOpen = () => stop();
+  const onReaderClosed = () => (document.hidden || !visible ? undefined : start());
+  document.addEventListener('reader:open', onReaderOpen);
+  document.addEventListener('reader:closed', onReaderClosed);
+  // reduced-motion ligado ao vivo: desmonta o WebGL e volta ao retrato estático.
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const onMotionChange = () => motionQuery.matches && api.destroy();
+  motionQuery.addEventListener('change', onMotionChange);
 
   start();
   hero.classList.add('is-live');
@@ -350,6 +360,10 @@ export async function mountHeroAscii(hero: HTMLElement, mount: HTMLElement, phot
       ro.disconnect();
       io.disconnect();
       document.removeEventListener('visibilitychange', onVis);
+      document.removeEventListener('reader:open', onReaderOpen);
+      document.removeEventListener('reader:closed', onReaderClosed);
+      motionQuery.removeEventListener('change', onMotionChange);
+      (hero as HTMLElement & { heroAscii?: HeroAscii }).heroAscii = undefined;
       hero.removeEventListener('pointermove', onMove);
       hero.removeEventListener('pointerleave', onLeave);
       material.dispose();

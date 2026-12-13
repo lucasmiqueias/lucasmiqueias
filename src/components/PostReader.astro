@@ -52,7 +52,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
           {post.data.example && <span class="reader__example"> · {t('post.example')}</span>}
         </p>
       </div>
-      <h1 id="reader-title" class="reader__title">{post.data.title}</h1>
+      <h1 id="reader-title" class="reader__title" tabindex="-1">{post.data.title}</h1>
       <p class="reader__lead">{post.data.description}</p>
       <div class="reader__cover" aria-hidden="true"></div>
     </header>
