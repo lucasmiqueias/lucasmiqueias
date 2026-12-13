@@ -1,0 +1,153 @@
+---
+title: 'Como eu trabalho com agentes: Orca, bots e skills'
+description: 'Um time de agentes com papéis claros — orquestrador, engenheiro, revisor, QA, designer e assistente — e um humano que decide. O fluxo que uso no dia a dia, do pedido ao merge, e como começar o seu.'
+date: 2026-12-13
+category: ia
+readingTime: 7
+---
+
+Trabalhar com IA deixou de ser "abrir um chat e pedir código". No meu dia a dia, uma entrega passa por vários agentes, cada um com um papel bem definido, e por mim, que continuo sendo quem decide. Este texto descreve esse fluxo como ele é hoje: as ferramentas, os papéis, as regras que evitam retrabalho e o que aprendi montando tudo isso.
+
+A ideia não é vender um jeito único de fazer. É mostrar um modelo concreto, que você pode copiar em partes e adaptar ao seu contexto.
+
+## O ambiente: um IDE multiagente
+
+Eu uso o **Orca**, um IDE pensado para trabalhar com vários agentes ao mesmo tempo. Cada agente roda na sua própria sessão, com o seu próprio espaço de trabalho, e eles conversam entre si por mensagens: um pede, outro responde, um terceiro reporta que terminou.
+
+Na prática, isso muda a pergunta. Em vez de "qual prompt eu escrevo?", passa a ser "quem do time deve fazer isso, e com que contexto?". É uma pergunta de organização de trabalho, não de truque de prompt.
+
+Dois detalhes do ambiente fazem muita diferença:
+
+- **Cada engenheiro trabalha no próprio worktree.** O código de uma frente não se mistura com o de outra, e eu consigo olhar cada mudança isolada.
+- **O servidor local fica sempre no topo da pilha de PRs.** Quando chega a hora de validar, eu abro o site local e vejo exatamente o que vai para revisão, sem montar nada na mão.
+
+## Os papéis do time
+
+Cada agente é um "bot" com uma função. A divisão é parecida com a de um time de produto de verdade:
+
+- **BOSS (orquestrador).** Recebe o pedido, quebra em partes, delega para quem deve fazer e acompanha até o fim. É quem conversa comigo e reporta em português, de forma curta.
+- **Software Engineer.** Implementa, testa e cuida do PR e da CI. Abre o PR cedo, em draft, para que a revisão possa começar antes de tudo estar pronto.
+- **Revisor de Código.** Revisa o PR com as skills de revisão do Addy Osmani: corretude, legibilidade, arquitetura, segurança e performance. Entrega os achados com severidade e **não comenta no PR sem autorização**.
+- **QA.** Roda testes regressivos no navegador e devolve um relatório com o que passou, o que quebrou e as evidências.
+- **Designer.** Especialista em UX/UI e no design system. Define os componentes e tokens **antes** da implementação e revisa o visual **depois**.
+- **Assistente.** Cuida da comunicação com o time: anúncios e pedidos de aprovação de PR no Slack.
+
+E há o papel que não é de bot: o meu. O humano decide o merge, o que vai para produção e o que pode ser público.
+
+## O fluxo de uma feature de tela
+
+Uma feature de tela costuma seguir esta ordem:
+
+```text
+                pedido
+                  │
+                  ▼
+   ┌──────────────────────────────┐
+   │ BOSS — quebra, delega, acompanha
+   └──────────────────────────────┘
+                  │
+   1. Designer ── define componentes e tokens (Figma primeiro)
+                  │
+   2. Engineer ── implementa e abre o PR cedo (draft)
+                  │
+   3. Revisor ─── achados com severidade (máx. 2 rodadas)
+                  │
+   4. QA ──────── testes regressivos no navegador + relatório
+                  │
+   5. Designer ── revisão visual: Figma × código
+                  │
+   6. Humano ──── valida no servidor local e faz o merge
+                  │
+   7. Assistente  anuncia no Slack do time
+```
+
+Alguns pontos desse fluxo merecem explicação.
+
+**O designer vem primeiro.** Antes de qualquer linha de código, a pergunta é "o que usar?". Se o componente já existe no design system, ele é usado. Se não existe, a decisão é tomada antes, e não no meio da implementação.
+
+**O PR abre cedo.** Um PR em draft no início dá visibilidade: o revisor e eu conseguimos acompanhar a direção do trabalho, e um problema de abordagem aparece antes de virar retrabalho.
+
+**A revisão tem limite.** No máximo duas rodadas de revisão por PR. Depois disso, o que sobrar vira decisão minha ou uma próxima tarefa. Sem esse limite, revisão vira um ciclo sem fim.
+
+**O merge é humano.** Nenhum agente faz merge. Eu valido no servidor local e decido.
+
+## Itens e decisões: como acompanho o trabalho
+
+Cada entrega vira um **item** para acompanhar, com um status simples:
+
+- **em andamento** — alguém está trabalhando nisso;
+- **esperando** — depende de outra entrega ou de algo externo;
+- **precisa de você** — tem uma decisão minha pendente.
+
+As decisões chegam como **perguntas com opções e uma recomendação**. Em vez de "o que você acha?", recebo algo como "A, B ou C? Recomendo B, por tal motivo". Isso reduz muito o tempo que passo decidindo e deixa claro o que está sendo escolhido.
+
+## Memória: o que fica e o que não fica
+
+Agentes esquecem entre sessões, então é preciso decidir o que vale guardar. Eu uso um arquivo `MEMORY.md` com regras e decisões **duradouras**: uma linha por fato, com data.
+
+O que **não** vai para a memória é o estado do trabalho. Isso já tem lugar: nos itens e no GitHub (issues, PRs, commits). Misturar os dois faz a memória envelhecer rápido e começar a dizer coisas que já não são verdade.
+
+Uma boa linha de memória é curta e atemporal, por exemplo: "componentes de tela usam sempre o design system; se faltar token, avisar em vez de inventar".
+
+## Economia de tokens
+
+Um time de agentes pode gastar muito se ninguém cuidar disso. As regras que sigo:
+
+- **Uma frente por vez.** Paralelismo só quando faz sentido.
+- **Multiagente só quando pedido.** Nem toda tarefa precisa de um time; muitas são de um agente só.
+- **O modelo certo para cada papel.** Bots mais baratos (Copilot) para design, QA e revisão; Claude para orquestrar e implementar.
+- **No máximo 2 rodadas de revisão por PR.**
+- **PRs empilhados revisados uma vez, no fim**, em vez de a cada passo.
+- **Relatórios curtos.** O que mudou, o link, o resultado. Sem repetir contexto.
+
+## Figma primeiro, e Figma e código precisam bater
+
+Decisões de tela viram frames no Figma antes da implementação, ou junto com ela. Depois, o Designer compara o que foi implementado com o Figma, e qualquer diferença é corrigida — no código ou no Figma, onde estiver errado.
+
+Isso parece burocracia, mas evita o problema mais comum de trabalhar rápido com IA: o código anda numa direção, o design em outra, e ninguém percebe até ser tarde.
+
+## As skills que uso
+
+Skills são pacotes de instruções que um agente carrega quando a tarefa pede. Elas transformam "faça bem feito" em um processo que se repete. As que mais uso:
+
+- **superpowers:** `brainstorming` antes de criar algo novo, `systematic-debugging` para bugs, `test-driven-development`, `writing-plans` e `verification-before-completion` (nada é "pronto" sem evidência).
+- **building-ui-with-blip-ds:** construir UI com os componentes `uai-*` e os tokens do design system.
+- **issue-padrao:** o padrão de issue no Linear — o quê, por quê, escopo, critérios de aceite.
+- **orchestration:** workers, handoffs e acompanhamento entre agentes.
+- **Figma:** as skills de uso do Figma e de design para código.
+- **Revisão de código:** as skills de revisão que o Revisor usa.
+- **Do time:** anunciar no Slack e pedir aprovação de PR.
+
+## Anatomia de um bom handoff
+
+Boa parte do que dá certo (ou errado) num time de agentes acontece na passagem de uma tarefa de um para outro. Um handoff que funciona costuma ter:
+
+- **O objetivo em uma frase.** O que precisa existir no fim, não como fazer.
+- **O que já foi descartado.** Para o próximo agente não refazer um caminho que já se mostrou ruim.
+- **Onde olhar.** Os arquivos, o frame do Figma, a issue — o ponto de partida, em vez de "procure no projeto".
+- **O escopo explícito.** O que está dentro e o que está fora, inclusive "não mude configuração" ou "não faça merge".
+- **Como saber que terminou.** Os critérios de aceite e a evidência esperada: build limpo, testes, prints.
+- **Como reportar.** Curto: o que mudou, o link, o resultado e o que falta.
+
+Quando um agente volta com uma entrega fraca, a primeira pergunta que faço não é "o que ele errou?", mas "o que faltou no handoff?". Quase sempre falta um desses itens.
+
+## O que aprendi
+
+**Contexto e critérios claros no handoff.** A qualidade da entrega de um agente depende quase toda do que ele recebe: o objetivo, o que já foi descartado, onde olhar e como saber que terminou.
+
+**Pedir evidência antes do "pronto".** Prints, resultado de testes, o build limpo. "Funciona" sem evidência não é pronto.
+
+**O humano decide.** Merge, produção e o que é público continuam sendo decisões minhas. Os agentes aceleram o caminho até a decisão; não tomam a decisão por mim.
+
+## Como começar o seu
+
+Você não precisa montar seis papéis no primeiro dia. Um caminho possível:
+
+1. **Comece com dois papéis:** um que implementa e um que revisa. Só separar "quem faz" de "quem confere" já muda a qualidade.
+2. **Escreva as regras do projeto num arquivo** que os agentes leiam sempre: como testar, como abrir PR, o que nunca fazer.
+3. **Crie uma memória pequena** para decisões duradouras, uma linha por fato, e mantenha o estado do trabalho fora dela.
+4. **Defina o que é "pronto"** com evidência: build, testes, prints.
+5. **Limite as rodadas de revisão** e deixe o merge com uma pessoa.
+6. **Só então adicione papéis** — QA, designer, orquestrador — quando sentir falta deles.
+
+O ganho não vem de ter muitos agentes. Vem de cada um saber exatamente o que fazer, e de você continuar no lugar de quem decide.

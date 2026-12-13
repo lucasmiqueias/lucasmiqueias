@@ -63,7 +63,8 @@ const ogImage = new URL(og.src, Astro.site).toString();
       // Esconde só os elementos da intro até o GSAP assumir (com rede de segurança).
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
         document.documentElement.classList.add('motion');
-        setTimeout(function () { document.documentElement.classList.add('motion-ready'); }, 2500);
+        // Rede de segurança: se o JS demorar (rede lenta), o texto do hero aparece sem esperar a animação.
+        setTimeout(function () { document.documentElement.classList.add('motion-ready', 'motion-skip'); }, 1200);
       }
     </script>
     <slot name="head" />

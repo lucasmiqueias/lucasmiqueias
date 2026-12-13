@@ -1,0 +1,132 @@
+---
+title: 'Building a design system with AI while the product is being built'
+description: 'Product and design system evolving together: components born from real screens, a token migration along the way and AI agents designing, implementing and checking — with clear rules and a human validating.'
+date: 2026-12-12
+category: design
+readingTime: 7
+---
+
+There's a "classic" way to build a design system: first you build the library, then the product starts using it. In practice, it almost never goes like that. The product doesn't wait. Screens need to ship, and the design system grows alongside, pulled by real needs.
+
+At Blip, I work in exactly that scenario: the product and the design system evolve at the same time. In this post I describe how we use AI in that process — what it speeds up, where it needs rules and where the human is still essential. The examples are real, with internal details generalized.
+
+## The context: two systems and a migration
+
+The starting point wasn't a blank page. There was a legacy design system, with `bds-*` components, and a new one, with `uai-*` components and **semantic tokens** (`--uai-*`). The Blip DS is public (blip-ds), and the migration from the old one to the new one happens while the product keeps being built.
+
+A migration like this has an obvious risk: the product keeps growing on top of the old system or, worse, on top of no system at all — with hand-made components on each screen. Two things were decisive to avoid that:
+
+- **Old components are marked as deprecated.** Whoever is about to use them knows there's a new path.
+- **Every new screen uses the new system.** The migration moves forward because day-to-day work pushes in that direction.
+
+## The rules that apply to people and to agents
+
+When AI agents take part in the work, the rules have to be explicit. What's "obvious" to someone who knows the project isn't obvious to an agent. Ours:
+
+1. **Always design system components and tokens.** No loose values: colors, shadows and radii always come from tokens.
+2. **If a token is missing, flag it instead of inventing one.** An agent that "invents" a `#3b82f6` to solve a screen creates silent debt. Better to stop and flag it.
+3. **A new component never goes straight into a screen.** First, check whether it already exists — in Figma and in the design system.
+4. **If it doesn't exist, it's created in the design system**, and only then used on the screen.
+
+Rule 3 is the most important one. It's what prevents every screen from having its own version of the same component.
+
+```text
+  a need on a screen
+          │
+          ▼
+  already in the DS (Figma or code)? ── yes ──► use the component + tokens
+          │
+          no
+          │
+          ▼
+  create it in the DS first ──► validate ──► publish ──► use it on the screen
+```
+
+## The process for a new component, with AI
+
+When a screen needs something that doesn't exist, the component goes through a flow with well-defined roles — some held by agents, others by people.
+
+**1. The design agent draws it in Figma, one component at a time.** It follows the pattern of the other design system pages: variants, usage guide, tokens and **slots**, so nobody has to detach the component to adapt it.
+
+**2. The human validates it in Figma.** This is the first decision point. Does the component make sense? Does it follow the pattern? Does it cover the real case that originated it, and is it generic enough for others?
+
+**3. The engineering agent implements it 1:1 in the design system.** With tests, Storybook and accessibility. "1:1" means the code reproduces what was approved in Figma, not a loose interpretation.
+
+**4. A reviewer and QA validate it.** The reviewer looks at the code; QA looks at the behavior.
+
+**5. The design agent compares the code with Figma.** Any divergence is fixed — on both sides. Sometimes the code is wrong; sometimes it's Figma that needs an adjustment because the implementation revealed a case the drawing didn't anticipate.
+
+That last step closes the loop. Without it, Figma and code start drifting apart with the very first delivery.
+
+## Example 1: a side menu item that became a component
+
+A product screen needed a tree-style side menu (nav tree), with items that open and close. The first temptation would be to solve it inside the screen itself. Following rule 3, we went another way: the menu item became an **agnostic design system component** that any other screen can use.
+
+The component got:
+
+- the item's **states**, designed and implemented as variants;
+- a **guide line**, showing the hierarchy of the items;
+- an **open/close animation** using the system's **motion tokens**, not loose durations;
+- **reduced motion** support, for people who prefer less movement;
+- **font weight per state**, to reinforce the visual hierarchy.
+
+What struck me most in this case was the parity between Figma and code. It wasn't right in the first round. It took several rounds of comparison, adjusting details on both sides, until the designed component and the implemented component were truly the same component.
+
+## Example 2: components that existed in code but not in Figma
+
+The reverse path also happens. Some components — a **paper** and a **dropdown** — already existed in code, but weren't in the Figma library. For the design system to be a reliable source, they were **published to the design library**.
+
+It sounds small, but it solves a real problem: if the designer can't find the component in Figma, they draw a new one. And the "hand-made component" cycle starts again.
+
+## A checklist for a new component
+
+Putting the rules and the process together, a new component is only done when:
+
+- [ ] there's a real need on a screen, and it didn't exist in Figma or in the design system;
+- [ ] it was designed in Figma following the pattern of the other pages: variants, usage guide, tokens and slots;
+- [ ] a human validated it in Figma;
+- [ ] it was implemented 1:1 in the design system, with tests, Storybook and accessibility;
+- [ ] it only uses tokens (no loose values) — and, if one was missing, that was flagged;
+- [ ] it went through code review and QA;
+- [ ] Figma and code were compared, and divergences fixed on both sides;
+- [ ] only then was it used on the screen that originated it.
+
+It looks like a lot for one component. But each item exists because, without it, something went wrong at some point: a loose color, a duplicated component, a detach in Figma, a screen that didn't match the design.
+
+## Where AI really helps
+
+Working this way, it became clear where AI speeds things up the most:
+
+- **Volume and consistency.** A design agent follows the pattern of the existing design system pages with discipline: the same sections, the same variant organization, the same usage guide.
+- **Faithful implementation.** With the component approved in Figma, the engineering agent has a clear spec. Tests, Storybook and accessibility come in as part of "done", not as an optional step.
+- **Tireless comparison.** Checking Figma against code, round after round, is the kind of task people do in a hurry. Agents don't get tired of it.
+- **Auditing.** Hunting for screens with hand-made components, loose values and missing tokens is a sweeping job that AI is very good at.
+
+## Where the human is still essential
+
+And it became just as clear where AI **doesn't** replace anyone:
+
+- **Defining the rules.** "No loose values", "flag missing tokens", "new components go to the DS first" — those rules are decisions made by people, and they're what makes the agents' work reliable.
+- **Validating in Figma.** Deciding whether a component is generic enough, whether the name makes sense and whether it solves the right problem is design judgment.
+- **Deciding what goes in.** Merging, publishing and what goes to production are still human decisions.
+
+## Lessons
+
+**AI speeds things up, but the human defines the rules and validates.** Without explicit rules, agents produce fast — and they produce inconsistency fast.
+
+**Figma and code as a single source that must match.** There's no "Figma is outdated, but the code is right". If the two diverge, one of them needs fixing, and the comparison is part of the process, not an occasional audit.
+
+**Audit screens for hand-made components.** They're the symptom that someone didn't find (or didn't look for) the component in the design system. Each one you find is an opportunity: use what exists or create what's missing.
+
+## Applying it to your team
+
+If you want to start using AI in your design system, a practical path:
+
+1. **Write the rules down** somewhere both people and agents read: always tokens, no loose values, flag missing tokens, new components go to the DS first.
+2. **Standardize the design system pages in Figma** (variants, usage guide, tokens, slots). The more consistent the pattern, the better the design agent follows it.
+3. **Split the roles:** who designs, who implements, who reviews and who compares.
+4. **Add a human validation point in Figma**, before any code.
+5. **Make the Figma × code comparison a required step** of "done".
+6. **Run periodic audits** for hand-made components and missing tokens.
+
+The design system doesn't need to be finished for the product to start. It needs clear rules to grow alongside the product — and AI, with those rules, helps keep both in step.

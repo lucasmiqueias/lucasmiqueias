@@ -37,6 +37,9 @@ function heroIntro() {
   const toastsHead = hero.querySelector<HTMLElement>('.toasts__header');
   const toasts = hero.querySelectorAll<HTMLElement>('[data-toast]');
 
+  // Rede lenta: o texto já apareceu pela rede de segurança do Base.astro — não esconde de novo.
+  if (document.documentElement.classList.contains('motion-skip')) return ready();
+
   gsap.set(fadeUps, { opacity: 0, y: 10 });
   gsap.set([toastsHead, ...toasts].filter(Boolean), { opacity: 0, y: 16, scale: 0.98 });
   if (title) gsap.set(title, { opacity: 0 });
@@ -55,11 +58,9 @@ function heroIntro() {
     tl.to([toastsHead, ...toasts].filter(Boolean), { opacity: 1, y: 0, scale: 1, duration: 0.58, ease: 'expo.out', stagger: 0.12 }, 0.52);
   };
 
-  // O canvas do hero é o loader: espera o reveal (950ms); sem WebGL, entra direto.
-  if (hero.dataset.live === 'pending') {
-    hero.addEventListener('hero:revealed', start, { once: true });
-    setTimeout(start, 2200);
-  } else start();
+  // O texto entra junto com a chuva do retrato, sem esperar o fim dela: com carregamento lento,
+  // o manifesto, a assinatura, o CTA e os toasts não ficam escondidos.
+  start();
 }
 
 function heroScroll() {

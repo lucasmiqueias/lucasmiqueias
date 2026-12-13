@@ -1,0 +1,153 @@
+---
+title: 'How I work with agents: Orca, bots and skills'
+description: 'A team of agents with clear roles — orchestrator, engineer, reviewer, QA, designer and assistant — and a human who decides. The flow I use every day, from request to merge, and how to start your own.'
+date: 2026-12-13
+category: ia
+readingTime: 7
+---
+
+Working with AI is no longer "open a chat and ask for code". In my day-to-day, a piece of work goes through several agents, each with a well-defined role, and through me, who is still the one who decides. This post describes that flow as it is today: the tools, the roles, the rules that prevent rework and what I learned putting it all together.
+
+The goal isn't to sell a single way of working. It's to show a concrete model you can copy in parts and adapt to your own context.
+
+## The environment: a multi-agent IDE
+
+I use **Orca**, an IDE built for working with several agents at once. Each agent runs in its own session, with its own workspace, and they talk to each other through messages: one asks, another answers, a third reports that it's done.
+
+In practice, this changes the question. Instead of "which prompt should I write?", it becomes "who on the team should do this, and with what context?". It's a question about organizing work, not about prompt tricks.
+
+Two details of the environment make a big difference:
+
+- **Each engineer works in its own worktree.** Code from one track doesn't mix with another, and I can look at each change in isolation.
+- **The local server always sits on top of the PR stack.** When it's time to validate, I open the local site and see exactly what's going to review, without setting anything up by hand.
+
+## The team roles
+
+Each agent is a "bot" with a job. The split looks a lot like a real product team:
+
+- **BOSS (orchestrator).** Takes the request, breaks it into parts, delegates to whoever should do it and follows up until the end. It's the one that talks to me and reports in Portuguese, briefly.
+- **Software Engineer.** Implements, tests and takes care of the PR and CI. Opens the PR early, as a draft, so review can start before everything is finished.
+- **Code Reviewer.** Reviews the PR with Addy Osmani's code review skills: correctness, readability, architecture, security and performance. Delivers findings with severity and **doesn't comment on the PR without permission**.
+- **QA.** Runs regression tests in the browser and returns a report with what passed, what broke and the evidence.
+- **Designer.** A UX/UI specialist who knows the design system. Defines components and tokens **before** implementation and reviews the visuals **after**.
+- **Assistant.** Handles team communication: announcements and PR approval requests on Slack.
+
+And there's the role that isn't a bot: mine. The human decides the merge, what goes to production and what can be public.
+
+## The flow of a screen feature
+
+A screen feature usually follows this order:
+
+```text
+                request
+                  │
+                  ▼
+   ┌──────────────────────────────┐
+   │ BOSS — breaks down, delegates, follows up
+   └──────────────────────────────┘
+                  │
+   1. Designer ── picks components and tokens (Figma first)
+                  │
+   2. Engineer ── implements and opens the PR early (draft)
+                  │
+   3. Reviewer ── findings with severity (max. 2 rounds)
+                  │
+   4. QA ──────── browser regression tests + report
+                  │
+   5. Designer ── visual review: Figma × code
+                  │
+   6. Human ───── validates on the local server and merges
+                  │
+   7. Assistant   announces it on the team's Slack
+```
+
+A few points in this flow deserve an explanation.
+
+**The designer comes first.** Before any line of code, the question is "what should we use?". If the component already exists in the design system, it's used. If it doesn't, the decision is made up front, not in the middle of the implementation.
+
+**The PR opens early.** A draft PR at the start gives visibility: the reviewer and I can follow the direction of the work, and an approach problem shows up before it turns into rework.
+
+**Review has a limit.** At most two review rounds per PR. After that, whatever is left becomes my decision or a follow-up task. Without that limit, review turns into an endless loop.
+
+**The merge is human.** No agent merges. I validate on the local server and decide.
+
+## Items and decisions: how I track the work
+
+Each deliverable becomes an **item** to track, with a simple status:
+
+- **in progress** — someone is working on it;
+- **waiting** — it depends on another deliverable or on something external;
+- **needs you** — there's a decision pending on my side.
+
+Decisions arrive as **questions with options and a recommendation**. Instead of "what do you think?", I get something like "A, B or C? I recommend B, for this reason". That cuts down the time I spend deciding and makes it clear what's being chosen.
+
+## Memory: what stays and what doesn't
+
+Agents forget between sessions, so you have to decide what's worth keeping. I use a `MEMORY.md` file with **lasting** rules and decisions: one line per fact, with a date.
+
+What does **not** go into memory is the state of the work. That already has a home: the items and GitHub (issues, PRs, commits). Mixing the two makes the memory age quickly and start saying things that are no longer true.
+
+A good memory line is short and timeless, for example: "screen components always use the design system; if a token is missing, flag it instead of inventing one".
+
+## Saving tokens
+
+A team of agents can spend a lot if nobody watches it. The rules I follow:
+
+- **One track at a time.** Parallelism only when it makes sense.
+- **Multi-agent only when asked.** Not every task needs a team; many need a single agent.
+- **The right model for each role.** Cheaper bots (Copilot) for design, QA and review; Claude for orchestrating and implementing.
+- **At most 2 review rounds per PR.**
+- **Stacked PRs reviewed once, at the end**, instead of at every step.
+- **Short reports.** What changed, the link, the result. No repeated context.
+
+## Figma first, and Figma and code must match
+
+Screen decisions become frames in Figma before the implementation, or alongside it. Afterwards, the Designer compares what was implemented with Figma, and any difference gets fixed — in the code or in Figma, wherever it's wrong.
+
+It sounds like bureaucracy, but it prevents the most common problem of moving fast with AI: the code goes one way, the design goes another, and nobody notices until it's too late.
+
+## The skills I use
+
+Skills are instruction packages an agent loads when the task calls for them. They turn "do it well" into a repeatable process. The ones I use the most:
+
+- **superpowers:** `brainstorming` before building something new, `systematic-debugging` for bugs, `test-driven-development`, `writing-plans` and `verification-before-completion` (nothing is "done" without evidence).
+- **building-ui-with-blip-ds:** building UI with the `uai-*` components and the design system tokens.
+- **issue-padrao:** our issue template in Linear — what, why, scope, acceptance criteria.
+- **orchestration:** workers, handoffs and follow-up between agents.
+- **Figma:** the skills for using Figma and for design to code.
+- **Code review:** the review skills the Reviewer uses.
+- **Team skills:** announcing on Slack and requesting PR approval.
+
+## Anatomy of a good handoff
+
+A good part of what works (or doesn't) in a team of agents happens when a task passes from one to another. A handoff that works usually has:
+
+- **The goal in one sentence.** What needs to exist at the end, not how to do it.
+- **What has already been ruled out.** So the next agent doesn't redo a path that already proved bad.
+- **Where to look.** The files, the Figma frame, the issue — the starting point, instead of "search the project".
+- **An explicit scope.** What's in and what's out, including "don't change settings" or "don't merge".
+- **How to know it's done.** The acceptance criteria and the expected evidence: a clean build, tests, screenshots.
+- **How to report.** Briefly: what changed, the link, the result and what's left.
+
+When an agent comes back with weak work, the first question I ask isn't "what did it get wrong?", but "what was missing from the handoff?". Almost always, one of these items is.
+
+## What I learned
+
+**Clear context and criteria in the handoff.** The quality of an agent's work depends almost entirely on what it receives: the goal, what has already been ruled out, where to look and how to know it's done.
+
+**Ask for evidence before "done".** Screenshots, test results, a clean build. "It works" without evidence isn't done.
+
+**The human decides.** Merging, production and what's public are still my decisions. Agents speed up the path to the decision; they don't make it for me.
+
+## How to start your own
+
+You don't need six roles on day one. One possible path:
+
+1. **Start with two roles:** one that implements and one that reviews. Just separating "who does" from "who checks" already changes quality.
+2. **Write the project rules in a file** the agents always read: how to test, how to open a PR, what never to do.
+3. **Create a small memory** for lasting decisions, one line per fact, and keep the state of the work out of it.
+4. **Define "done"** with evidence: build, tests, screenshots.
+5. **Limit review rounds** and leave the merge to a person.
+6. **Only then add roles** — QA, designer, orchestrator — when you feel you're missing them.
+
+The gain doesn't come from having many agents. It comes from each one knowing exactly what to do, and from you staying in the seat of the one who decides.

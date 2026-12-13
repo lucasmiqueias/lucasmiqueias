@@ -1,0 +1,258 @@
+---
+title: 'Shading ASCII com Three.js, do zero ao retrato deste site'
+description: 'Como o retrato no topo deste site vira caracteres na GPU: o tratamento da foto no build, o atlas de glifos, o fragment shader, as cores em movimento, a interação com o cursor, o desempenho e o fallback. Com o código real.'
+date: 2026-12-11
+category: engenharia
+readingTime: 10
+---
+
+O fundo do topo deste site é um retrato meu feito de caracteres. Ele surge numa chuva de símbolos, as cores da paleta passam devagar pelo rosto e o cursor deforma os glifos com um leve glitch. Tudo isso roda num único fragment shader com Three.js.
+
+Neste texto mostro como ele foi feito, do começo ao fim, com o código real do site. A ideia é que você consiga reproduzir a técnica com a sua própria imagem.
+
+## A ideia em uma frase
+
+Divida a tela numa grade de células. Para cada célula, leia o brilho da foto naquele ponto e desenhe um caractere "mais denso" onde a foto é clara e "mais leve" onde ela é escura.
+
+O resto — cor, movimento, interação — são camadas por cima dessa ideia.
+
+```text
+  foto ──► CLAHE (build) ──► grade de luminância ──┐
+                                                   ▼
+  atlas de glifos (canvas) ──────────────► fragment shader ──► tela
+                                                   ▲
+  tempo · cursor · scroll (uniforms) ──────────────┘
+```
+
+## Passo 1: preparar a foto no build
+
+A minha foto tem uma luz lateral forte: metade do rosto fica na sombra. Convertida direto em ASCII, essa metade simplesmente some e o rosto vira uma silhueta difícil de reconhecer.
+
+A solução foi tratar a imagem **no build**, com o [sharp](https://sharp.pixelplumbing.com/): tons de cinza e **CLAHE** (equalização adaptativa de histograma com limite de contraste), que realça o contraste local e traz de volta os detalhes da sombra. Depois, a imagem é reduzida para uma grade pequena de luminância e embutida no HTML em base64. Nenhuma imagem vai para a página.
+
+```ts
+// src/lib/portrait-luma.ts
+export async function portraitLuma(): Promise<string> {
+  // O sharp aplica o resize antes do CLAHE num mesmo pipeline: por isso são dois passos
+  // (CLAHE na foto inteira, depois a redução para a grade).
+  const enhanced = await sharp(path.join(process.cwd(), 'src/assets/foto.png')).greyscale().clahe(CLAHE).png().toBuffer();
+  const buf = await sharp(enhanced).greyscale().resize(LUMA_SIZE, LUMA_SIZE, { fit: 'fill' }).raw().toBuffer();
+  return buf.toString('base64');
+}
+```
+
+Um detalhe que custou uma rodada de depuração: num mesmo pipeline, o sharp aplica o `resize` antes do `clahe`, não importa a ordem em que você encadeia as chamadas. O CLAHE acabava rodando sobre a imagem já reduzida. Separar em dois passos resolveu.
+
+## Passo 2: a rampa de caracteres e o tom
+
+A rampa é a lista de caracteres ordenada do mais leve ao mais denso. Comecei com 10 níveis (` .:-=+*#%@`) e o rosto não aparecia: com poucos níveis, as transições de luz viram degraus. Hoje uso 70 níveis, a rampa clássica de Paul Bourke.
+
+O brilho da foto passa por uma janela (`lo`, `hi`) e uma curva de gamma antes de virar índice na rampa. Abaixo de `lo` é fundo; acima de `hi` é o caractere mais denso.
+
+```ts
+// src/lib/portrait-tone.ts
+export const PORTRAIT_RAMP = " .'`^\",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+export const TONE = { lo: 0.1, hi: 0.75, gamma: 0.85 } as const;
+export const CLAHE = { width: 20, height: 20, maxSlope: 6 } as const;
+```
+
+Esses valores não saíram de uma fórmula. Eu os ajustei comparando o resultado com a foto original até olhos, nariz, boca e barba ficarem reconhecíveis.
+
+## Passo 3: o atlas de glifos
+
+A GPU não desenha texto. Então desenhamos todos os caracteres uma vez num canvas 2D, lado a lado, e enviamos esse canvas como textura. No shader, cada célula lê "o pedaço" da textura que corresponde ao seu caractere.
+
+```ts
+// src/scripts/hero-ascii.ts
+function makeAtlas(): CanvasTexture {
+  const cw = 32;
+  const ch = 60;
+  const canvas = document.createElement('canvas');
+  canvas.width = cw * GLYPHS.length;
+  canvas.height = ch;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#fff';
+  ctx.font = `500 50px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  [...GLYPHS].forEach((g, i) => ctx.fillText(g, i * cw + cw / 2, ch / 2 + 3));
+  const tex = new CanvasTexture(canvas);
+  // células pequenas: mipmaps evitam cintilação dos glifos
+  tex.minFilter = LinearMipmapLinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.generateMipmaps = true;
+  return tex;
+}
+```
+
+`GLYPHS` é a rampa mais alguns caracteres extras (`01<>/|+*#%@:=`) usados na chuva e nas trocas aleatórias perto do cursor. Os **mipmaps** importam: com células de poucos pixels, o glifo é bem menor que o desenhado no atlas, e sem mipmaps ele cintila a cada quadro.
+
+## Passo 4: a geometria da grade
+
+O tamanho da célula decide o quanto o rosto é legível e o quanto a GPU trabalha. Células pequenas mostram mais detalhe, mas multiplicam o custo. A solução foi definir um tamanho base e um **teto de células** por tipo de tela.
+
+```ts
+// src/scripts/hero-layout.ts
+export function heroLayout(w: number, h: number): HeroLayout {
+  const mobile = w < 768;
+  // Célula pequena para o rosto ser legível, com teto de células (desempenho, sobretudo no mobile).
+  const fit = (cw: number, maxCells: number) => {
+    const k = Math.max(1, Math.sqrt((w * h) / (cw * cw * 1.83) / maxCells));
+    return [cw * k, cw * 1.83 * k] as const;
+  };
+  if (mobile) {
+    const s = Math.min(w * 1.5, 620);
+    const [cellW, cellH] = fit(4.2, 12000);
+    return { cellW, cellH, faceX: w * 0.5, faceY: 64 + s * 0.4, faceSize: s, radius: 96 };
+  }
+  const s = Math.min(h * 1.12, w * 0.8);
+  const [cellW, cellH] = fit(5.2, 40000);
+  return { cellW, cellH, faceX: w * 0.69, faceY: h * 0.53, faceSize: s, radius: 140 };
+}
+```
+
+A proporção 1,83 entre altura e largura da célula acompanha a de um caractere monoespaçado. No desktop, a célula tem 5,2 px de largura com até 40 mil células; no mobile, 4,2 px com até 12 mil. Se a tela for grande demais, `k` aumenta a célula para respeitar o teto.
+
+Essa função é usada por todas as camadas do retrato (falo disso no passo 9). Uma geometria só evita saltos de escala na troca entre elas.
+
+## Passo 5: o fragment shader
+
+O shader roda uma vez por pixel. Para cada pixel `p`, ele descobre em que célula está, onde fica o centro dela, lê a foto no centro e escolhe o glifo.
+
+```glsl
+vec2 cell = floor(q / uCell);
+vec2 local = fract(q / uCell);
+vec2 cc = (cell + 0.5) * uCell;
+
+// Foto
+vec2 uv = (cc - (uFace - 0.5 * uFaceSize)) / uFaceSize;
+float lum = 0.0;
+if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
+  float l = texture2D(uPhoto, uv).r; // grade de luminância: linha 0 = topo da foto
+  lum = pow(clamp((l - uTone.x) / (uTone.y - uTone.x), 0.0, 1.0), uTone.z);
+  float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+  lum *= smoothstep(0.0, 0.09, edge + (hash(cell) - 0.5) * 0.05);
+}
+```
+
+Três coisas importantes aqui:
+
+- **A amostragem é feita no centro da célula** (`cc`), não no pixel. Assim, todos os pixels da célula leem o mesmo valor e desenham o mesmo caractere.
+- **`uTone`** recebe os mesmos `lo`, `hi` e `gamma` do passo 2.
+- **A borda se dissolve** com um `smoothstep` e um pouco de ruído, para o retrato não terminar num corte reto.
+
+Depois, o brilho vira um índice na rampa, e o índice vira uma coordenada no atlas:
+
+```glsl
+float idx = floor(b * (uRamp - 1.0) + 0.5);
+if (idx < 0.5) return 0.0;
+
+vec2 guv = vec2((idx + local.x) / uGlyphs, 1.0 - local.y);
+return texture2D(uAtlas, guv).r;
+```
+
+`local` é a posição do pixel dentro da célula (de 0 a 1). Somar `idx` desloca a leitura para o glifo certo no atlas.
+
+## Passo 6: cores em movimento
+
+A cor não vem da foto. Ela vem da paleta do site — cobalt, sky, glow-white, amber, solar e prism-mint — num ciclo fechado, que desliza devagar pela tela:
+
+```glsl
+vec2 n = p / uRes;
+float wave = 0.07 * sin(n.y * 7.0 + uTime * 0.35) + 0.05 * sin(n.x * 5.0 - uTime * 0.22);
+float phase = n.x * 0.55 + n.y * 0.22 + wave + uTime * 0.025 + uScroll * 0.35 + g * 0.18;
+// cores escuras (cobalt) clareiam com o brilho da célula: o rosto continua legível em qualquer fase
+vec3 base = mix(palette(phase), vec3(1.0), b * 0.28);
+vec3 col = vec3(0.027, 0.035, 0.059); // #07090f
+col += base * ink * (0.3 + 1.0 * b);
+```
+
+A `phase` combina a posição na tela (um gradiente em diagonal), duas ondas senoidais lentas, o tempo, o scroll e a influência do cursor (`g`). O `mix` com branco proporcional ao brilho é o que mantém o rosto legível quando a fase passa pelas cores mais escuras.
+
+A chuva de caracteres usa a mesma lógica de hash por coluna: cada coluna tem velocidade e rastro próprios, e fica mais densa onde há rosto.
+
+## Passo 7: o cursor
+
+O cursor tem três efeitos: empurra os glifos, troca caracteres e separa os canais de cor. Tudo parte de uma influência com queda gaussiana:
+
+```glsl
+float influence(vec2 p) {
+  vec2 d = p - uMouse;
+  return exp(-dot(d, d) / (uRadius * uRadius * 0.5)) * uPointer;
+}
+```
+
+O deslocamento acontece **antes** de calcular a célula: em vez de mover os glifos, o shader lê a foto num ponto deslocado, o que dá a sensação de que eles foram empurrados.
+
+```glsl
+vec2 dir = normalize(p - uMouse + 0.0001);
+vec2 q = p - dir * 28.0 * 0.72 * g;
+```
+
+O **RGB split** chama a mesma função de glifo duas vezes mais, deslocada para cada lado, e soma cada resultado com uma cor diferente (sky de um lado, solar do outro). Para não pesar, isso só acontece perto do cursor:
+
+```glsl
+float split = 3.0 * clamp(uVel, 0.0, 1.0) * g + 1.2 * g;
+float inkSky = split > 0.05 ? glyphInk(p + vec2(split, 0.0), bR) : 0.0;
+float inkSolar = split > 0.05 ? glyphInk(p - vec2(split, 0.0), bB) : 0.0;
+```
+
+No JavaScript, o cursor é suavizado (`lerp` de 0,12 por quadro), a velocidade decai a cada quadro e a intensidade (`uPointer`) segue uma mola amortecida — é ela que faz os glifos "voltarem ao lugar" quando o mouse para:
+
+```ts
+uniforms.uMouse.value.lerp(target, 0.12);
+uniforms.uVel.value *= 0.92;
+if (now - lastMove > 900) pointerTarget = 0;
+// mola amortecida (≈650ms de retorno)
+const force = 180 * (pointerTarget - uniforms.uPointer.value) - 22 * pointerVel;
+pointerVel += force * dt;
+uniforms.uPointer.value = Math.max(0, Math.min(1.2, uniforms.uPointer.value + pointerVel * dt));
+```
+
+## Passo 8: desempenho
+
+Um shader de tela cheia é barato para a GPU, mas não é de graça. O que mantém o retrato leve:
+
+- **Teto de células por dispositivo** (passo 4).
+- **Mipmaps no atlas** (passo 3), que também evitam cintilação.
+- **Lazy load do three.js.** Ele só é baixado quando há WebGL, quando o movimento é permitido e quando o topo está visível, num momento ocioso do navegador (`requestIdleCallback`).
+- **Pausa fora da tela.** Um `IntersectionObserver` para o loop quando o topo sai da tela, e o `visibilitychange` para quando a aba fica oculta.
+- **Pausa atrás da camada de leitura.** Com um artigo aberto, o retrato não anima.
+
+```ts
+const io = new IntersectionObserver(([entry]) => {
+  visible = entry.isIntersecting;
+  if (visible && !document.hidden) start();
+  else stop();
+});
+io.observe(hero);
+```
+
+## Passo 9: o primeiro quadro, o fallback e o reduced-motion
+
+O three.js chega depois do HTML. Se o topo ficasse vazio até lá — ou, pior, mostrasse outra coisa e depois "crescesse" —, a entrada seria feia. Por isso o retrato tem três camadas, todas em ASCII:
+
+1. **Sem JavaScript:** um `<pre>` com o retrato em texto, gerado no build com a mesma grade.
+2. **Primeiro quadro:** um canvas 2D leve, sem three.js, que faz a animação de entrada (os caracteres caem em chuva e se decodificam até formar o rosto) e serve de fallback sem WebGL.
+3. **WebGL:** quando fica pronto, assume com um crossfade.
+
+O segredo para a troca não ter salto é que as três camadas compartilham **a mesma geometria** (`heroLayout`), **a mesma grade de luminância** e **o mesmo relógio de cores**: o canvas 2D passa o instante inicial para o WebGL, que continua as cores do mesmo ponto.
+
+Com `prefers-reduced-motion`, o three.js nem é carregado: o canvas 2D desenha o retrato pronto, sem chuva, sem cursor e sem cores em movimento. E se o usuário ligar o reduced-motion com a página aberta, o WebGL é desmontado e o retrato estático volta.
+
+## Do zero ao resultado
+
+Se quiser reproduzir com a sua imagem:
+
+1. **Prepare a imagem no build:** tons de cinza, CLAHE na imagem inteira, depois reduza para uma grade.
+2. **Escolha uma rampa longa** (dezenas de níveis) e ajuste `lo`, `hi` e `gamma` comparando com a foto.
+3. **Gere o atlas** num canvas 2D, com mipmaps.
+4. **Defina a geometria** da grade com um teto de células.
+5. **Escreva o shader:** célula, centro da célula, luminância, índice na rampa, leitura no atlas.
+6. **Adicione as camadas** uma de cada vez: cor, chuva, cursor, RGB split.
+7. **Cuide do desempenho:** lazy load, pausa fora da tela, teto de células.
+8. **Resolva o primeiro quadro e o fallback** com a mesma geometria, e respeite o reduced-motion.
+
+A técnica é antiga — arte ASCII existe desde os terminais —, mas a GPU deixa ela interativa. O que faz o resultado funcionar, no fim, não é o shader: é a decisão de onde a luz cai.
