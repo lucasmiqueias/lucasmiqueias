@@ -1,0 +1,69 @@
+---
+import LangSwitch from './LangSwitch.astro';
+import AsciiField from './AsciiField.astro';
+import { social, useTranslations, type Lang } from '../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const links = [
+  { label: 'LinkedIn', href: social.linkedin },
+  { label: 'GitHub', href: social.github },
+  { label: 'X', href: social.x },
+];
+---
+<footer class="footer" id="contato">
+  <AsciiField variant="footer" />
+  <div class="footer__shade" aria-hidden="true"></div>
+  <div class="container footer__inner">
+    <div class="footer__body">
+      <p class="meta footer__eyebrow">{t('footer.eyebrow')}</p>
+      <h2 class="footer__title" data-split>{t('footer.title')}</h2>
+      <a class="footer__email" href={`mailto:${social.email}`}>{social.email}</a>
+      <ul class="footer__social" role="list">
+        {links.map((l) => (
+          <li><a class="btn btn--ghost" href={l.href} target="_blank" rel="me noopener noreferrer">{l.label} <span aria-hidden="true">↗</span></a></li>
+        ))}
+      </ul>
+    </div>
+    <div class="footer__rights">
+      <p class="footer__copy">{t('footer.rights')}</p>
+      <LangSwitch lang={lang} />
+    </div>
+  </div>
+</footer>
+
+<style>
+  .footer { position: relative; overflow: clip; background: var(--bg-ascii); min-height: 520px; }
+  .footer__shade {
+    position: absolute; inset: 0; opacity: 0.35;
+    background: linear-gradient(180deg, #050608 0%, #050608b8 42%, #05060859 100%);
+  }
+  .footer__inner { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 520px; padding-block: 88px 36px; }
+  .footer__body { display: flex; flex-direction: column; align-items: flex-start; gap: 28px; }
+  .footer__eyebrow { color: var(--accent-sky); }
+  .footer__title {
+    font-family: var(--font-serif); font-style: italic; font-weight: 400;
+    font-size: var(--type-cta-size); line-height: var(--type-cta-lh); letter-spacing: -0.015em;
+    color: var(--text-primary);
+  }
+  .footer__email {
+    font-weight: 500; font-size: 22px; line-height: 30px; letter-spacing: -0.01em;
+    color: var(--accent-glow-white);
+    text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 6px;
+    transition: text-decoration-color var(--dur-fast) ease;
+  }
+  .footer__email:hover { text-decoration-color: var(--accent-sky); }
+  .footer__social { display: flex; flex-wrap: wrap; gap: 12px; padding: 0; margin: 0; list-style: none; }
+  .footer__rights { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 72px; }
+  .footer__copy { font-family: var(--font-mono); font-size: var(--type-meta-size); line-height: var(--type-meta-lh); letter-spacing: var(--type-meta-ls); color: var(--text-secondary); }
+
+  @media (max-width: 767px) {
+    .footer, .footer__inner { min-height: 0; }
+    .footer__inner { padding-block: 48px 32px; }
+    .footer__body { gap: 16px; }
+    .footer__email { font-size: 16px; line-height: 24px; }
+    .footer__social { gap: 4px; margin-left: -12px; }
+    .footer__social .btn { padding-inline: 12px; }
+    .footer__rights { flex-direction: column-reverse; align-items: flex-start; margin-top: 32px; }
+  }
+</style>

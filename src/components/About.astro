@@ -1,0 +1,85 @@
+---
+import AsciiField from './AsciiField.astro';
+import { social, stack, timeline, useTranslations, type Lang } from '../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const items = timeline[lang];
+---
+<section class="about" id="sobre" aria-labelledby="about-title" tabindex="-1">
+  <div class="container about__inner">
+    <div class="about__left">
+      <AsciiField variant="about" class="about__light" />
+      <h2 id="about-title" class="meta about__eyebrow">{t('about.eyebrow')}</h2>
+      <p class="about__summary">{t('about.summary')}</p>
+      <a class="btn btn--ghost about__cv" href={social.linkedin} target="_blank" rel="me noopener noreferrer">{t('about.cv')}</a>
+    </div>
+
+    <div class="about__right">
+      <h3 class="meta about__label about__label--amber">{t('about.timeline')}</h3>
+      <ol class="timeline" role="list" data-timeline>
+        {items.map((m, i) => (
+          <li class:list={['milestone', { 'milestone--current': m.current, 'milestone--last': i === items.length - 1 }]} data-milestone>
+            <span class="milestone__rail" aria-hidden="true">
+              <span class="milestone__dot"></span>
+              <span class="milestone__line"></span>
+            </span>
+            <div class="milestone__info">
+              <p class="meta milestone__period">{m.period}</p>
+              <p class="milestone__role">{m.role}</p>
+              <p class="milestone__summary">{m.summary}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      <div class="stack">
+        <h3 class="meta about__label about__label--mint">{t('about.stack')}</h3>
+        <ul class="stack__chips" role="list">
+          {stack.map((s) => <li class:list={['chip', { 'chip--prism': s.prism }]}>{s.label}</li>)}
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .about { scroll-margin-top: 0; }
+  .about:focus { outline: none; }
+  .about__inner { display: flex; gap: 64px; align-items: flex-start; padding-block: 72px; }
+  .about__left { flex: 0 0 440px; display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
+  .about__eyebrow { color: var(--accent-sky); font-weight: 400; }
+  .about__summary { color: var(--text-secondary); }
+    .about__right { flex: 1; min-width: 0; max-width: 696px; display: flex; flex-direction: column; gap: 28px; }
+  .about__label { font-weight: 400; }
+  .about__label--amber { color: var(--accent-amber); }
+  .about__label--mint { color: var(--accent-prism-mint); }
+
+  .timeline { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; max-width: 670px; }
+  .milestone { display: flex; gap: 20px; align-items: stretch; }
+  .milestone__rail { position: relative; flex: 0 0 10px; display: flex; flex-direction: column; align-items: center; padding-top: 6px; }
+  .milestone__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent-sky); flex: none; }
+  .milestone--current .milestone__dot { background: var(--accent-solar); }
+  .milestone__line { width: 2px; flex: 1; min-height: 52px; margin-top: 6px; margin-bottom: -12px; background: var(--accent-sky); transform-origin: top; }
+  .milestone--last .milestone__line { display: none; }
+  .milestone__info { display: flex; flex-direction: column; gap: 4px; padding-bottom: 4px; }
+  .milestone__period { color: var(--text-muted); text-transform: none; }
+  .milestone__role { font-weight: 500; color: var(--text-primary); }
+  .milestone__summary { font-size: var(--type-small-size); line-height: var(--type-small-lh); color: var(--text-secondary); }
+
+  .stack { display: flex; flex-direction: column; gap: 14px; }
+  .stack__chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+
+  @media (max-width: 1100px) {
+    .about__inner { gap: 48px; }
+    .about__left { flex-basis: 360px; }
+  }
+
+  @media (max-width: 767px) {
+    .about__inner { flex-direction: column; gap: 40px; padding-block: 48px 64px; }
+    .about__left { flex: none; width: 100%; gap: 20px; }
+    :global(.about__light) { display: none; }
+    .about__right { width: 100%; }
+    .stack__chips { gap: 8px; }
+  }
+</style>

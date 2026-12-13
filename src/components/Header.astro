@@ -1,0 +1,21 @@
+---
+import LangSwitch from './LangSwitch.astro';
+import { localePath, useTranslations, type Lang } from '../i18n/ui';
+interface Props { lang: Lang; overlay?: boolean }
+const { lang, overlay = false } = Astro.props;
+const t = useTranslations(lang);
+---
+<header class:list={['site-header', { 'site-header--overlay': overlay }]}>
+  <div class="container site-header__inner">
+    <a class="brand" href={localePath(lang, '/')} aria-label={t('brand.home')}>Lucas Miqueias</a>
+    <LangSwitch lang={lang} />
+  </div>
+</header>
+
+<style>
+  .site-header { position: relative; z-index: 20; background: var(--bg-void); }
+  .site-header--overlay { position: absolute; inset: 0 0 auto; background: transparent; }
+  .site-header__inner { display: flex; align-items: center; justify-content: space-between; height: 80px; }
+  .brand { font-weight: 500; font-size: var(--type-ui-size); line-height: var(--type-ui-lh); color: var(--text-primary); border-radius: var(--radius-xs); }
+  @media (max-width: 767px) { .site-header__inner { height: 64px; } }
+</style>

@@ -1,0 +1,107 @@
+---
+import PostToasts from './PostToasts.astro';
+import { portraitAscii } from '../lib/portrait';
+import { useTranslations, type Lang } from '../i18n/ui';
+import type { Post } from '../lib/posts';
+import photo from '../assets/foto.png';
+interface Props { lang: Lang; posts: Post[] }
+const { lang, posts } = Astro.props;
+const t = useTranslations(lang);
+const ascii = await portraitAscii();
+---
+<section class="hero" aria-labelledby="hero-title" data-hero>
+  <div class="hero__bg" aria-hidden="true">
+    <!-- Fallback estático: retrato ASCII gerado no build (sem WebGL ou com reduced-motion). -->
+    <pre class="hero__ascii" data-hero-static>{ascii}</pre>
+    <!-- Ilha three.js: o canvas só é criado se houver WebGL e movimento permitido. -->
+    <div class="hero__canvas" data-hero-canvas data-photo={photo.src}></div>
+    <div class="hero__scanlines"></div>
+    <div class="hero__vignette"></div>
+  </div>
+
+  <div class="container hero__inner">
+    <div class="hero__copy">
+      <p class="hero__signature" data-hero-signature>{t('hero.signature')}</p>
+      <h1 id="hero-title" class="hero__title" data-hero-title>{t('hero.manifesto')}</h1>
+      <div class="hero__actions">
+        <a class="btn btn--primary btn--lg" href="#sobre" data-hero-cta>{t('hero.cta')} <span aria-hidden="true">↓</span></a>
+      </div>
+    </div>
+    <div class="hero__toasts">
+      <PostToasts lang={lang} posts={posts} />
+    </div>
+    <p class="hero__cue" aria-hidden="true"><span class="hero__cue-line"></span>{t('hero.scroll')}</p>
+  </div>
+</section>
+
+<script>
+  import { initHero } from '../scripts/hero-loader';
+  initHero();
+</script>
+
+<style>
+  .hero { position: relative; min-height: 820px; height: calc(100svh - 80px); max-height: 1080px; overflow: clip; background: var(--bg-void); }
+  .hero__bg { position: absolute; inset: 0; overflow: hidden; background: var(--bg-ascii); }
+  .hero__ascii {
+    --face-x: 66%;
+    position: absolute; top: 4px; left: var(--face-x); transform: translateX(-66%);
+    margin: 0;
+    font-family: var(--font-mono); font-weight: 500; font-size: 14px; line-height: 16.5px; letter-spacing: 0.4px;
+    white-space: pre; user-select: none;
+    color: transparent; background-image: var(--prism-gradient);
+    background-clip: text; -webkit-background-clip: text;
+    text-shadow: 0 0 12px #4cc9ff6b;
+    transition: opacity 600ms ease;
+  }
+  .hero__canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 900ms ease; }
+  .hero__canvas :global(canvas) { width: 100%; height: 100%; }
+  .hero.is-live .hero__canvas { opacity: 1; }
+  .hero.is-live .hero__ascii { opacity: 0; }
+  .hero__scanlines {
+    position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(180deg, transparent 0 1.5px, rgb(234 244 255 / 0.04) 1.5px 2.5px, transparent 2.5px 4px);
+  }
+  .hero__vignette {
+    position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, rgb(7 9 15 / 0.94) 0%, rgb(7 9 15 / 0.8) 36%, rgb(7 9 15 / 0.22) 56%, rgb(7 9 15 / 0) 72%);
+  }
+
+  .hero__inner { position: relative; height: 100%; pointer-events: none; }
+  .hero__inner :is(a, button, h1, p) { pointer-events: auto; }
+  .hero__copy { position: absolute; left: var(--gutter); top: 27%; width: min(660px, calc(100% - 2 * var(--gutter))); display: flex; flex-direction: column; align-items: flex-start; gap: 32px; }
+  .hero__signature {
+    font-family: var(--font-mono); font-weight: 500; font-size: 12px; line-height: 18px; letter-spacing: 0.1em;
+    color: var(--neon-cyan); white-space: pre;
+  }
+  .hero__title {
+    max-width: 620px;
+    font-family: var(--font-serif); font-weight: 400;
+    font-size: var(--type-hero-size); line-height: var(--type-hero-lh); letter-spacing: -0.0125em;
+    color: var(--text-bright);
+    text-wrap: pretty;
+  }
+  .hero__toasts { position: absolute; right: var(--gutter); bottom: 63px; }
+  .hero__toasts :global(a) { pointer-events: auto; }
+  .hero__cue {
+    position: absolute; left: var(--gutter); bottom: 50px;
+    display: flex; align-items: center; gap: 12px;
+    font-family: var(--font-mono); font-size: 12px; line-height: 18px; letter-spacing: 0.04em; color: var(--text-muted);
+  }
+  .hero__cue-line { width: 36px; height: 1px; background: var(--accent-sky); }
+
+  @media (max-width: 1100px) {
+    .hero__toasts { bottom: 110px; }
+  }
+
+  @media (max-width: 767px) {
+    .hero { height: auto; min-height: 0; max-height: none; }
+    .hero__ascii { --face-x: 50%; font-size: 7.5px; line-height: 9px; letter-spacing: 0.2px; top: 0; }
+    .hero__vignette { background: linear-gradient(180deg, rgb(7 9 15 / 0) 0%, rgb(7 9 15 / 0.2) 28%, rgb(7 9 15 / 0.82) 42%, rgb(7 9 15 / 0.94) 100%); }
+    .hero__inner { display: flex; flex-direction: column; gap: 22px; padding-top: 290px; padding-bottom: 40px; }
+    .hero__copy { position: static; width: 100%; gap: 22px; }
+    .hero__signature { font-size: 11px; letter-spacing: 0.06em; }
+    .hero__toasts { position: static; }
+    .hero__cue { display: none; }
+    .hero__actions .btn { padding: 10px 20px; font-size: 17px; }
+  }
+</style>

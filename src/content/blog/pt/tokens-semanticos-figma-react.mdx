@@ -1,0 +1,34 @@
+---
+title: 'Tokens semânticos na ponte entre Figma e React'
+description: 'Como nomear tokens pelo papel e não pelo valor deixa o design system mais fácil de evoluir, do Figma ao código.'
+date: 2026-11-28
+category: design
+readingTime: 4
+example: true
+---
+
+> **Post de exemplo.** Este texto é um conteúdo provisório para validar o layout do blog.
+
+Um token chamado `blue-500` diz o que ele é. Um token chamado `accent/sky` diz para que ele serve. A segunda forma sobrevive a rebrandings, temas e modos escuros.
+
+## Três camadas
+
+1. **Primitivos:** a paleta crua (`#7baee8`).
+2. **Semânticos:** o papel (`accent/sky`, `text/muted`).
+3. **De componente:** o uso local (`button/primary/bg`).
+
+## Do Figma para CSS
+
+As variáveis do Figma viram custom properties com o mesmo nome, trocando a barra por hífen:
+
+```css
+:root {
+  --bg-void: #08090c;
+  --text-primary: #f3f5f9;
+  --accent-sky: #7baee8;
+}
+```
+
+## Conclusão
+
+Quando designer e dev falam o mesmo nome, a revisão de interface vira conversa sobre intenção — e não sobre hexadecimais.

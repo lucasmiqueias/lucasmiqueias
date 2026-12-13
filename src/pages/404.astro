@@ -1,0 +1,66 @@
+---
+import Base from '../layouts/Base.astro';
+import Header from '../components/Header.astro';
+import AsciiField from '../components/AsciiField.astro';
+import { localePath, useTranslations, type Lang } from '../i18n/ui';
+
+// O GitHub Pages serve um único 404.html para qualquer rota; o idioma é ajustado no cliente para /en/*.
+const lang: Lang = 'pt';
+const t = useTranslations(lang);
+const en = useTranslations('en');
+const strings = {
+  pt: { eyebrow: t('404.eyebrow'), title: t('404.title'), body: t('404.body'), home: t('404.home'), blog: t('404.blog') },
+  en: { eyebrow: en('404.eyebrow'), title: en('404.title'), body: en('404.body'), home: en('404.home'), blog: en('404.blog') },
+};
+---
+<Base lang={lang} title="404" noindex alternates={false}>
+  <div class="nf">
+    <AsciiField variant="notfound" />
+    <div class="nf__shade" aria-hidden="true"></div>
+    <Header lang={lang} overlay />
+    <main id="conteudo" class="nf__main">
+      <p class="meta nf__eyebrow" data-i18n="eyebrow">{strings.pt.eyebrow}</p>
+      <p class="nf__code" aria-hidden="true">404</p>
+      <h1 class="nf__title" data-i18n="title">{strings.pt.title}</h1>
+      <p class="nf__body" data-i18n="body">{strings.pt.body}</p>
+      <div class="nf__actions">
+        <a class="btn btn--primary btn--lg" href={localePath('pt', '/')} data-i18n="home" data-href="/">{strings.pt.home}</a>
+        <a class="btn btn--secondary btn--lg" href={localePath('pt', '/blog/')} data-i18n="blog" data-href="/blog/">{strings.pt.blog}</a>
+      </div>
+    </main>
+  </div>
+  <script is:inline define:vars={{ strings }}>
+    if (location.pathname.startsWith('/en')) {
+      document.documentElement.lang = 'en';
+      const s = strings.en;
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        el.textContent = s[el.dataset.i18n];
+        if (el.dataset.href) el.setAttribute('href', '/en' + el.dataset.href);
+      });
+      document.querySelectorAll('[data-lang-link]').forEach((a) => {
+        a.setAttribute('aria-current', a.dataset.langLink === 'en' ? 'true' : 'false');
+      });
+      const brand = document.querySelector('.brand');
+      if (brand) brand.setAttribute('href', '/en/');
+    }
+  </script>
+</Base>
+
+<style>
+  .nf { position: relative; min-height: 100dvh; overflow: clip; display: flex; flex-direction: column; }
+  .nf__shade { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, rgb(8 9 12 / 0.92) 0%, rgb(8 9 12 / 0.75) 45%, rgb(8 9 12 / 0.35) 100%); }
+  .nf__main {
+    position: relative; flex: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+    padding: 120px var(--gutter) 96px; text-align: center;
+  }
+  .nf__eyebrow { color: var(--accent-amber); }
+  .nf__code { font-family: var(--font-serif); font-size: 128px; line-height: 124px; letter-spacing: -0.02em; color: var(--text-primary); }
+  .nf__title { font-family: var(--font-serif); font-weight: 400; font-size: var(--type-h1-size); line-height: var(--type-h1-lh); letter-spacing: -0.01em; max-width: 720px; }
+  .nf__body { font-size: var(--type-lead-size); line-height: var(--type-lead-lh); letter-spacing: -0.005em; color: var(--text-secondary); max-width: 600px; }
+  .nf__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+  @media (max-width: 767px) {
+    .nf__code { font-size: 96px; line-height: 96px; }
+    .nf__body { font-size: 17px; line-height: 28px; }
+  }
+</style>

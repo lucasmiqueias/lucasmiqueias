@@ -1,0 +1,43 @@
+---
+import { switchLangPath, useTranslations, type Lang } from '../i18n/ui';
+interface Props { lang: Lang; class?: string }
+const { lang, class: className } = Astro.props;
+const t = useTranslations(lang);
+const items: { code: Lang; label: string; name: string }[] = [
+  { code: 'pt', label: 'PT', name: 'Português' },
+  { code: 'en', label: 'EN', name: 'English' },
+];
+---
+<nav class:list={['lang-switch', className]} aria-label={t('lang.label')}>
+  {items.map((it) => (
+    <a
+      href={switchLangPath(Astro.url, it.code)}
+      hreflang={it.code === 'pt' ? 'pt-BR' : 'en'}
+      lang={it.code === 'pt' ? 'pt-BR' : 'en'}
+      aria-current={it.code === lang ? 'true' : undefined}
+      aria-label={it.name}
+      data-lang-link={it.code}
+    >{it.label}</a>
+  ))}
+</nav>
+
+<style>
+  .lang-switch {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 6px;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+  }
+  a {
+    padding: 4px 10px;
+    border-radius: var(--radius-full);
+    font-family: var(--font-mono);
+    font-size: var(--type-meta-size); line-height: var(--type-meta-lh); letter-spacing: var(--type-meta-ls);
+    color: var(--text-muted);
+    transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+  }
+  a:hover { color: var(--text-primary); }
+  a[aria-current='true'] { background: var(--bg-elevated); color: var(--text-primary); }
+  a:focus-visible { outline-offset: 1px; }
+</style>
